@@ -5,6 +5,15 @@ import { logger } from '@/lib/logger';
 import { createPtClient } from '../ptAdminClient';
 import toggleSuspendGameServer from '../suspendServer/suspendServer';
 
+export interface UpgradePreviousState {
+    cpuPercent: number;
+    ramMB: number;
+    diskMB: number;
+    backupCount: number;
+    allocations: number;
+    expires: Date;
+}
+
 /**
  * Applies a paid `UPGRADE` order (any up/downgrade and/or extension, see
  * docs/server-upgrade.md): sets the order's CPU/RAM/disk/backups/ports as the server's build in
@@ -15,7 +24,9 @@ import toggleSuspendGameServer from '../suspendServer/suspendServer';
  * This function does not perform user authentication. Ensure proper authentication
  * is handled before calling this function.
  */
-export default async function upgradeGameServer(serverOrder: GameServerOrder) {
+export default async function upgradeGameServer(
+    serverOrder: GameServerOrder,
+): Promise<UpgradePreviousState> {
     const panelUrl = process.env.NEXT_PUBLIC_PTERODACTYL_URL;
     const ptApiKey = process.env.PTERODACTYL_API_KEY;
     const gameServer = await prisma.gameServer.findFirstOrThrow({
@@ -86,6 +97,15 @@ export default async function upgradeGameServer(serverOrder: GameServerOrder) {
                 ...(extended && { lastExtended: new Date() }),
             },
         });
+
+        return {
+            cpuPercent: gameServer.cpuPercent,
+            ramMB: gameServer.ramMB,
+            diskMB: gameServer.diskMB,
+            backupCount: gameServer.backupCount,
+            allocations: gameServer.allocations,
+            expires: gameServer.expires,
+        };
     } catch (error) {
         // `error`, not `fatal`: callers retry (lib/upgrade/applyUpgradeOrder.ts) and log the
         // final failure themselves.

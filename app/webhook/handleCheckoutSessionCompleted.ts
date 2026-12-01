@@ -1,5 +1,7 @@
 import { logger } from '@/lib/logger';
+import { sendServerUpgradeNotification } from '@/lib/Notifications/telegram';
 import { provisionServerWithWorker } from '@/lib/Pterodactyl/createServers/provisionServer';
+import type { UpgradePreviousState } from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
 import { applyUpgradeOrderWithRetry } from '@/lib/upgrade/applyUpgradeOrder';
 import { stripe } from '@/lib/stripe';
 import prisma from '@/lib/prisma';
@@ -29,6 +31,57 @@ async function provisionWithRetry(
         }
     }
     throw new Error('unreachable');
+}
+
+async function notifyServerUpgrade(orderId: string, previous: UpgradePreviousState) {
+    try {
+        const order = await prisma.gameServerOrder.findUnique({
+            where: { id: orderId },
+            include: {
+                user: { select: { email: true } },
+                creationGameData: { select: { name: true } },
+                creationLocation: { select: { name: true } },
+                gameServer: { select: { name: true, ptServerId: true } },
+            },
+        });
+        if (!order) return;
+
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+        const serverUrl =
+            appUrl && order.gameServerId
+                ? `${appUrl}/admin/gameservers?serverId=${order.gameServerId}`
+                : undefined;
+
+        await sendServerUpgradeNotification({
+            userEmail: order.user.email,
+            gameName: order.creationGameData.name,
+            locationName: order.creationLocation.name,
+            serverLabel: order.gameServer?.name || order.gameServer?.ptServerId,
+            priceCents: order.price,
+            previous: {
+                cpuPercent: previous.cpuPercent,
+                ramMB: previous.ramMB,
+                diskMB: previous.diskMB,
+                backupCount: previous.backupCount,
+                allocations: previous.allocations,
+                expiresAt: previous.expires,
+            },
+            next: {
+                cpuPercent: order.cpuPercent,
+                ramMB: order.ramMB,
+                diskMB: order.diskMB,
+                backupCount: order.backupCount,
+                allocations: order.allocations,
+                expiresAt: order.expiresAt,
+            },
+            orderId: order.id,
+            serverUrl,
+        });
+    } catch (error) {
+        logger.error('Failed to send server upgrade Telegram notification', 'TELEGRAM', {
+            details: { orderId, error: error instanceof Error ? error.message : String(error) },
+        });
+    }
 }
 
 /**
@@ -134,15 +187,17 @@ export async function provisionCheckoutSession(
                     });
                     break;
                 }
-                case 'UPGRADE':
+                case 'UPGRADE': {
                     // Retries itself; a final failure lands in the catch below and shows up
                     // as "Upgrade failed" in the admin gameserver panel (manual retry there).
-                    await applyUpgradeOrderWithRetry(order);
+                    const previous = await applyUpgradeOrderWithRetry(order);
                     await prisma.gameServerOrder.update({
                         where: { id: order.id },
                         data: { provisioningStatus: 'SUBMITTED' },
                     });
+                    await notifyServerUpgrade(order.id, previous);
                     break;
+                }
                 case 'TO_PAYED':
                     throw new Error('Feature not implemented yet.');
                 default:
