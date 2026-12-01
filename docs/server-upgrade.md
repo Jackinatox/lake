@@ -51,7 +51,8 @@ the disk usage can lag a few minutes. CPU/RAM bounds come from the location
    `expiresAt` to the `GameServer`. The build is set before unsuspending, so a failed PATCH
    never leaves an expired server running.
    `applyUpgradeOrderWithRetry` (`lib/upgrade/applyUpgradeOrder.ts`) runs it up to 3 times
-   (5 s / 30 s apart; it is idempotent). Only then is `provisioningStatus` set: `SUBMITTED`, or
+   (5 s / 30 s apart; it is idempotent). Only then is `provisioningStatus` set: `SUBMITTED`
+   (followed by a Telegram payment notification via `sendServerUpgradeNotification`), or
    `FAILED` + `errorText` + a `fatal` log. The checkout return page (`ServerReadyPoller`) waits
    while a paid `UPGRADE` is still `PENDING` and shows the error on `FAILED`. A failed order shows
    up as the **Upgrade failed** attention chip in `/admin/gameservers`. "Retry failed upgrade"

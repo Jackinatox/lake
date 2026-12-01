@@ -1,3 +1,6 @@
+import { formatEuro } from '@/lib/GlobalFunctions/formatEuro';
+import { formatVCoresFromPercent } from '@/lib/GlobalFunctions/formatVCores';
+import { formatMB } from '@/lib/GlobalFunctions/ptResourceLogic';
 import { logger } from '../logger';
 
 type NotificationType = 'Support' | 'FatalError' | 'Error' | 'Info' | 'Warning';
@@ -142,6 +145,121 @@ export async function sendTicketReplyNotification(params: {
             inline_keyboard: [[{ text: '🔗 Open Ticket', url: ticketUrl }]],
         },
     });
+}
+
+export interface ServerUpgradeSpec {
+    cpuPercent: number;
+    ramMB: number;
+    diskMB: number;
+    backupCount: number;
+    allocations: number;
+    expiresAt: Date;
+}
+
+function formatShortDate(date: Date): string {
+    return new Intl.DateTimeFormat('de-DE', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        timeZone: 'Europe/Berlin',
+    }).format(date);
+}
+
+/**
+ * Send notification when a paid server is upgraded, downgraded, and/or extended
+ */
+export async function sendServerUpgradeNotification(params: {
+    userEmail: string;
+    gameName: string;
+    locationName: string;
+    serverLabel?: string | null;
+    priceCents: number;
+    previous: ServerUpgradeSpec;
+    next: ServerUpgradeSpec;
+    orderId: string;
+    serverUrl?: string;
+}): Promise<boolean> {
+    const {
+        userEmail,
+        gameName,
+        locationName,
+        serverLabel,
+        priceCents,
+        previous,
+        next,
+        orderId,
+        serverUrl,
+    } = params;
+
+    const changes: Array<[string, string]> = [];
+    if (previous.cpuPercent !== next.cpuPercent) {
+        changes.push([
+            'CPU',
+            `${formatVCoresFromPercent(previous.cpuPercent)} → ${formatVCoresFromPercent(next.cpuPercent)}`,
+        ]);
+    }
+    if (previous.ramMB !== next.ramMB) {
+        changes.push(['RAM', `${formatMB(previous.ramMB)} → ${formatMB(next.ramMB)}`]);
+    }
+    if (previous.diskMB !== next.diskMB) {
+        changes.push(['Disk', `${formatMB(previous.diskMB)} → ${formatMB(next.diskMB)}`]);
+    }
+    if (previous.backupCount !== next.backupCount) {
+        changes.push(['Backups', `${previous.backupCount} → ${next.backupCount}`]);
+    }
+    if (previous.allocations !== next.allocations) {
+        changes.push(['Ports', `${previous.allocations} → ${next.allocations}`]);
+    }
+
+    const specChanged = changes.length > 0;
+    const extended = next.expiresAt.getTime() > previous.expiresAt.getTime();
+
+    const heading =
+        specChanged && extended
+            ? 'Server Upgraded & Extended'
+            : specChanged
+              ? 'Server Upgraded'
+              : extended
+                ? 'Server Extended'
+                : 'Server Upgrade Payment';
+
+    let text =
+        `<b>💰 ${escapeHtml(heading)}</b>\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `<b>Amount:</b> <code>${escapeHtml(formatEuro(priceCents, 'de-DE'))}</code>\n` +
+        `<b>User:</b> <code>${escapeHtml(userEmail)}</code>\n` +
+        `<b>Game:</b> <code>${escapeHtml(gameName)}</code> (${escapeHtml(locationName)})\n`;
+
+    if (serverLabel) {
+        text += `<b>Server:</b> <code>${escapeHtml(serverLabel)}</code>\n`;
+    }
+
+    for (const [label, diff] of changes) {
+        text += `<b>${escapeHtml(label)}:</b> <code>${escapeHtml(diff)}</code>\n`;
+    }
+
+    const expiryText = extended
+        ? `${formatShortDate(previous.expiresAt)} → ${formatShortDate(next.expiresAt)}`
+        : formatShortDate(next.expiresAt);
+    text += `<b>Expires:</b> <code>${escapeHtml(expiryText)}</code>\n`;
+    text += `<b>Order:</b> <code>${escapeHtml(orderId)}</code>`;
+
+    const options: SendMessageOptions | undefined = serverUrl
+        ? {
+              reply_markup: {
+                  inline_keyboard: [
+                      [
+                          {
+                              text: '🔗 Open Server',
+                              url: serverUrl,
+                          },
+                      ],
+                  ],
+              },
+          }
+        : undefined;
+
+    return sendTelegramMessage(text, options);
 }
 
 /**
