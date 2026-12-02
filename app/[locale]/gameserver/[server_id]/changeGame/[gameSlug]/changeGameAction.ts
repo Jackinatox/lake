@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import type { GameConfig } from '@/models/config';
 import { changeGameRequestSchema } from '@/lib/validation/gameserver';
 import { refuseIfSuspended, SERVER_SUSPENDED_MESSAGE } from '@/lib/gameserver/requireUnsuspended';
+import { defaultServerName } from '@/lib/gameserver/defaultServerName';
 import { headers } from 'next/headers';
 
 interface SubmitGameChangeInput {
@@ -39,10 +40,11 @@ export async function changeGame({
 
     const server = await prisma.gameServer.findFirst({
         where: { ptServerId: parsed.ptServerId, userId: session.user.id },
+        include: { gameData: { select: { name: true } } },
     });
     const selectedGame = await prisma.gameData.findUnique({
         where: { slug: parsed.gameSlug },
-        select: { slug: true },
+        select: { slug: true, name: true },
     });
 
     if (!server) {
@@ -105,8 +107,64 @@ export async function changeGame({
 
     // Reinstall the server is done on the worker
 
+    // A server still carrying its provisioning name ("Minecraft Gameserver") follows the new
+    // game; a name the user picked themselves is left alone.
+    if (server.name === defaultServerName(server.gameData.name)) {
+        await renameToDefault({
+            gameServerId: server.id,
+            ptServerId: parsed.ptServerId,
+            ptKey: session.user.ptKey,
+            userId: session.user.id,
+            newName: defaultServerName(selectedGame.name),
+        });
+    }
+
     // OK
     return {
         success: true,
     };
+}
+
+/**
+ * Renames the server in Pterodactyl and the DB. Best effort: the game change is already
+ * queued, so a failed rename is logged and otherwise ignored.
+ */
+async function renameToDefault({
+    gameServerId,
+    ptServerId,
+    ptKey,
+    userId,
+    newName,
+}: {
+    gameServerId: string;
+    ptServerId: string;
+    ptKey: string;
+    userId: string;
+    newName: string;
+}) {
+    try {
+        const response = await fetch(
+            `${process.env.NEXT_PUBLIC_PTERODACTYL_URL}/api/client/servers/${ptServerId}/settings/rename`,
+            {
+                method: 'POST',
+                headers: {
+                    Authorization: `Bearer ${ptKey}`,
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ name: newName }),
+            }
+        );
+        if (!response.ok) {
+            const body = await response.text().catch(() => '');
+            throw new Error(`Pterodactyl rename failed: ${response.status} ${body}`);
+        }
+        await prisma.gameServer.update({ where: { id: gameServerId }, data: { name: newName } });
+    } catch (error) {
+        logger.warn(
+            `Could not rename ${ptServerId} to "${newName}" after game change`,
+            'GAME_SERVER',
+            { gameServerId, userId, details: { newName, error } },
+        );
+    }
 }
