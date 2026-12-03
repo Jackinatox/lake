@@ -1,3 +1,9 @@
+import {
+    OrderType,
+    RefundServerAction,
+    RefundStripeStatus,
+    RefundType,
+} from '@/app/client/generated/client';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import {
@@ -5,8 +11,309 @@ import {
     sendRefundEmail,
     sendWithdrawalEmail,
 } from '@/lib/email/sendEmailEmailsFromLake';
+import {
+    isPrismaUniqueConstraintError,
+    mapStripeRefundStatus,
+    syncOrderRefundStatus,
+    SyncOrderRefundStatusDb,
+} from '@/lib/refund/refundReconciliation';
 import { undoRefundedOrder } from '@/lib/refund/undoRefundedOrder';
 import Stripe from 'stripe';
+
+export type RefundWebhookOrderSummary = {
+    id: string;
+    userId: string;
+    gameServerId: string | null;
+    stripePaymentIntent: string | null;
+    stripeChargeId: string | null;
+};
+
+export type RefundWebhookRecord = {
+    id: string;
+    orderId: string;
+    stripeRefundId: string | null;
+    receiptNumber: string | null;
+    amount: number;
+    reason: string | null;
+    status: RefundStripeStatus;
+    type: RefundType;
+    serverAction: RefundServerAction;
+    order: RefundWebhookOrderSummary;
+};
+
+export type RefundWebhookDb = SyncOrderRefundStatusDb & {
+    refund: {
+        findUnique: (args: {
+            where: { stripeRefundId: string } | { id: string };
+            include: { order: true };
+        }) => Promise<RefundWebhookRecord | null>;
+        updateMany: (args: {
+            where: {
+                id: string;
+                stripeRefundId?: null;
+                receiptNumber?: null;
+                status?: { not: RefundStripeStatus } | { notIn: RefundStripeStatus[] };
+            };
+            data: {
+                stripeRefundId?: string;
+                status?: RefundStripeStatus;
+                receiptNumber?: string;
+            };
+        }) => Promise<{ count: number }>;
+        create: (args: {
+            data: {
+                orderId: string;
+                stripeRefundId: string;
+                receiptNumber: string | null;
+                amount: number;
+                reason: string;
+                internalNote: string;
+                status: RefundStripeStatus;
+                type: RefundType;
+                serverAction: RefundServerAction;
+                isAutomatic: boolean;
+                initiatedBy: string | null;
+            };
+        }) => Promise<unknown>;
+    };
+    gameServerOrder: {
+        findFirst: (args: {
+            where: { stripePaymentIntent: string } | { stripeChargeId: string };
+        }) => Promise<{ id: string; userId: string; gameServerId: string | null } | null>;
+        findUniqueOrThrow: (args: {
+            where: { id: string };
+            include: {
+                user: { select: { email: true; name: true } };
+                creationGameData: { select: { name: true } };
+                refunds: { where: { status: 'SUCCEEDED' } };
+            };
+        }) => Promise<{
+            user: { email: string; name: string | null };
+            creationGameData: { name: string };
+            type: OrderType;
+            price: number;
+            refunds: Array<{ amount: number }>;
+        }>;
+    };
+};
+
+export type HandleRefundUpdatedDeps = {
+    prisma: RefundWebhookDb;
+    logger: Pick<typeof logger, 'info' | 'warn' | 'error'>;
+    undoRefundedOrder: typeof undoRefundedOrder;
+    sendRefundEmail: typeof sendRefundEmail;
+    sendWithdrawalEmail: typeof sendWithdrawalEmail;
+    syncOrderRefundStatus: typeof syncOrderRefundStatus;
+};
+
+type ResolvedRefundWebhookDeps = {
+    db: RefundWebhookDb;
+    log: Pick<typeof logger, 'info' | 'warn' | 'error'>;
+    undoRefundedOrder: typeof undoRefundedOrder;
+    sendRefundEmail: typeof sendRefundEmail;
+    sendWithdrawalEmail: typeof sendWithdrawalEmail;
+    syncOrderRefundStatus: (orderId: string) => ReturnType<typeof syncOrderRefundStatus>;
+};
+
+function getStripeRefundPaymentIds(refund: Stripe.Refund): {
+    paymentIntentId: string | undefined;
+    chargeId: string | undefined;
+} {
+    const paymentIntentId =
+        typeof refund.payment_intent === 'string'
+            ? refund.payment_intent
+            : refund.payment_intent?.id;
+    const chargeId = typeof refund.charge === 'string' ? refund.charge : refund.charge?.id;
+    return { paymentIntentId, chargeId };
+}
+
+/**
+ * Look up the Refund record by `stripeRefundId`, or fall back to
+ * `refund.metadata.refund_record_id` when the webhook arrives before the server
+ * action persists `stripeRefundId`.
+ */
+async function resolveRefundRecord(
+    refund: Stripe.Refund,
+    { db, log }: ResolvedRefundWebhookDeps,
+): Promise<RefundWebhookRecord | null> {
+    const existingByStripeId = await db.refund.findUnique({
+        where: { stripeRefundId: refund.id },
+        include: { order: true },
+    });
+    if (existingByStripeId) {
+        return existingByStripeId;
+    }
+
+    const metadataRefundRecordId = refund.metadata?.refund_record_id?.trim() || undefined;
+    if (!metadataRefundRecordId) {
+        return null;
+    }
+
+    const candidate = await db.refund.findUnique({
+        where: { id: metadataRefundRecordId },
+        include: { order: true },
+    });
+    if (!candidate) {
+        log.warn(
+            'refund.updated: metadata.refund_record_id not found, falling back to external reconciliation',
+            'PAYMENT',
+            {
+                details: {
+                    stripeRefundId: refund.id,
+                    metadataRefundRecordId,
+                },
+            },
+        );
+        return null;
+    }
+
+    if (candidate.stripeRefundId !== null && candidate.stripeRefundId !== refund.id) {
+        log.warn(
+            'refund.updated: Candidate refund record already linked to a different stripeRefundId',
+            'PAYMENT',
+            {
+                userId: candidate.order.userId,
+                gameServerId: candidate.order.gameServerId ?? undefined,
+                details: {
+                    refundRecordId: candidate.id,
+                    existingStripeRefundId: candidate.stripeRefundId,
+                    incomingStripeRefundId: refund.id,
+                },
+            },
+        );
+        return null;
+    }
+
+    const metadataOrderId = refund.metadata?.order_id?.trim() || undefined;
+    if (metadataOrderId && candidate.orderId !== metadataOrderId) {
+        log.warn(
+            'refund.updated: metadata.order_id mismatch on candidate refund record',
+            'PAYMENT',
+            {
+                userId: candidate.order.userId,
+                gameServerId: candidate.order.gameServerId ?? undefined,
+                details: {
+                    refundRecordId: candidate.id,
+                    candidateOrderId: candidate.orderId,
+                    metadataOrderId,
+                    stripeRefundId: refund.id,
+                },
+            },
+        );
+        return null;
+    }
+
+    if (candidate.amount !== refund.amount) {
+        log.warn('refund.updated: Amount mismatch on candidate refund record', 'PAYMENT', {
+            userId: candidate.order.userId,
+            gameServerId: candidate.order.gameServerId ?? undefined,
+            details: {
+                refundRecordId: candidate.id,
+                candidateAmount: candidate.amount,
+                refundAmount: refund.amount,
+                stripeRefundId: refund.id,
+            },
+        });
+        return null;
+    }
+
+    const { paymentIntentId, chargeId } = getStripeRefundPaymentIds(refund);
+    if (
+        paymentIntentId &&
+        candidate.order.stripePaymentIntent &&
+        paymentIntentId !== candidate.order.stripePaymentIntent
+    ) {
+        log.warn('refund.updated: payment_intent mismatch on candidate refund record', 'PAYMENT', {
+            userId: candidate.order.userId,
+            gameServerId: candidate.order.gameServerId ?? undefined,
+            details: {
+                refundRecordId: candidate.id,
+                orderPaymentIntent: candidate.order.stripePaymentIntent,
+                refundPaymentIntent: paymentIntentId,
+                stripeRefundId: refund.id,
+            },
+        });
+        return null;
+    }
+
+    if (chargeId && candidate.order.stripeChargeId && chargeId !== candidate.order.stripeChargeId) {
+        log.warn('refund.updated: charge mismatch on candidate refund record', 'PAYMENT', {
+            userId: candidate.order.userId,
+            gameServerId: candidate.order.gameServerId ?? undefined,
+            details: {
+                refundRecordId: candidate.id,
+                orderChargeId: candidate.order.stripeChargeId,
+                refundChargeId: chargeId,
+                stripeRefundId: refund.id,
+            },
+        });
+        return null;
+    }
+
+    if (candidate.stripeRefundId === refund.id) {
+        return candidate;
+    }
+
+    try {
+        const attachResult = await db.refund.updateMany({
+            where: {
+                id: candidate.id,
+                stripeRefundId: null,
+            },
+            data: {
+                stripeRefundId: refund.id,
+            },
+        });
+
+        if (attachResult.count === 1) {
+            log.info(
+                'refund.updated: Attached stripeRefundId via metadata.refund_record_id',
+                'PAYMENT',
+                {
+                    userId: candidate.order.userId,
+                    gameServerId: candidate.order.gameServerId ?? undefined,
+                    details: {
+                        refundRecordId: candidate.id,
+                        stripeRefundId: refund.id,
+                        orderId: candidate.orderId,
+                    },
+                },
+            );
+            return { ...candidate, stripeRefundId: refund.id };
+        }
+
+        // Concurrent webhook or server action updated candidate.id first.
+        const refreshed = await db.refund.findUnique({
+            where: { stripeRefundId: refund.id },
+            include: { order: true },
+        });
+        if (refreshed) {
+            return refreshed;
+        }
+
+        log.warn(
+            'refund.updated: Candidate refund record was concurrently attached to a different stripeRefundId',
+            'PAYMENT',
+            {
+                userId: candidate.order.userId,
+                gameServerId: candidate.order.gameServerId ?? undefined,
+                details: {
+                    refundRecordId: candidate.id,
+                    stripeRefundId: refund.id,
+                },
+            },
+        );
+        return null;
+    } catch (attachError) {
+        if (isPrismaUniqueConstraintError(attachError)) {
+            return db.refund.findUnique({
+                where: { stripeRefundId: refund.id },
+                include: { order: true },
+            });
+        }
+        throw attachError;
+    }
+}
 
 /**
  * Handle refund.created and refund.updated webhooks.
@@ -15,104 +322,131 @@ import Stripe from 'stripe';
  *
  * Both events route here because card refunds often arrive already SUCCEEDED
  * on refund.created and never fire refund.updated (no status transition).
- * The undo + email side effects are gated on a real status transition
- * (prev !== SUCCEEDED → SUCCEEDED) so replays are idempotent.
+ * The undo + email side effects are gated on an atomic transition into SUCCEEDED
+ * so concurrent deliveries and replays remain idempotent.
  */
-export async function handleRefundUpdated(refund: Stripe.Refund) {
+export async function handleRefundUpdated(
+    refund: Stripe.Refund,
+    deps?: Partial<HandleRefundUpdatedDeps>,
+) {
     let userId: string | undefined;
     let gameServerId: string | undefined;
 
+    const db: RefundWebhookDb = deps?.prisma ?? prisma;
+    const log = deps?.logger ?? logger;
+    const resolvedDeps: ResolvedRefundWebhookDeps = {
+        db,
+        log,
+        undoRefundedOrder: deps?.undoRefundedOrder ?? undoRefundedOrder,
+        sendRefundEmail: deps?.sendRefundEmail ?? sendRefundEmail,
+        sendWithdrawalEmail: deps?.sendWithdrawalEmail ?? sendWithdrawalEmail,
+        syncOrderRefundStatus:
+            deps?.syncOrderRefundStatus ??
+            ((orderId: string) => syncOrderRefundStatus(orderId, db)),
+    };
+
     try {
-        const refundRecord = await prisma.refund.findUnique({
-            where: { stripeRefundId: refund.id },
-            include: { order: { include: { refunds: true } } },
-        });
+        let refundRecord = await resolveRefundRecord(refund, resolvedDeps);
 
         if (!refundRecord) {
             // This could be a refund created outside our system (e.g. directly on Stripe dashboard)
             // Try to find the order by payment_intent or charge
-            logger.warn(
-                'refund.updated: No refund record found, attempting to reconcile',
-                'PAYMENT',
-                {
-                    details: { stripeRefundId: refund.id },
-                },
-            );
-            await reconcileExternalRefund(refund);
-            return;
+            log.warn('refund.updated: No refund record found, attempting to reconcile', 'PAYMENT', {
+                details: { stripeRefundId: refund.id },
+            });
+            refundRecord = await reconcileExternalRefund(refund, resolvedDeps);
+            if (!refundRecord) {
+                return;
+            }
         }
         userId = refundRecord.order.userId;
         gameServerId = refundRecord.order.gameServerId ?? undefined;
 
-        // Map Stripe status to our enum
-        const statusMap: Record<string, 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED'> = {
-            pending: 'PENDING',
-            succeeded: 'SUCCEEDED',
-            failed: 'FAILED',
-            canceled: 'CANCELED',
-        };
+        const newStatus = mapStripeRefundStatus(refund.status);
+        const receiptNumber = refund.receipt_number ?? undefined;
+        let transitionedToSucceeded = false;
+        let transitionedToFailed = false;
 
-        const newStatus = statusMap[refund.status ?? ''] ?? 'PENDING';
-        const prevStatus = refundRecord.status;
-        const transitionedToSucceeded = prevStatus !== 'SUCCEEDED' && newStatus === 'SUCCEEDED';
-
-        await prisma.refund.update({
-            where: { id: refundRecord.id },
-            data: {
-                status: newStatus,
-                receiptNumber: refund.receipt_number ?? undefined,
-            },
-        });
-
-        // Recalculate order refund status based on all refunds
-        const allRefunds = await prisma.refund.findMany({
-            where: { orderId: refundRecord.orderId },
-        });
-
-        const totalSucceeded = allRefunds
-            .filter((r) => r.status === 'SUCCEEDED')
-            .reduce((sum, r) => sum + r.amount, 0);
-
-        const totalPending = allRefunds
-            .filter((r) => r.status === 'PENDING')
-            .reduce((sum, r) => sum + r.amount, 0);
-
-        const priceCents = Math.round(refundRecord.order.price);
-
-        let orderRefundStatus: 'NONE' | 'PARTIAL' | 'FULL' = 'NONE';
-        let orderStatus: 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED' = 'PAID';
-
-        if (totalSucceeded >= priceCents) {
-            orderRefundStatus = 'FULL';
-            orderStatus = 'REFUNDED';
-        } else if (totalSucceeded > 0 || totalPending > 0) {
-            orderRefundStatus = 'PARTIAL';
-            orderStatus = 'PARTIALLY_REFUNDED';
+        if (newStatus === 'SUCCEEDED') {
+            const result = await db.refund.updateMany({
+                where: {
+                    id: refundRecord.id,
+                    status: { not: 'SUCCEEDED' },
+                },
+                data: {
+                    status: 'SUCCEEDED',
+                    ...(receiptNumber ? { receiptNumber } : {}),
+                },
+            });
+            transitionedToSucceeded = result.count === 1;
+            if (!transitionedToSucceeded && receiptNumber && !refundRecord.receiptNumber) {
+                await db.refund.updateMany({
+                    where: { id: refundRecord.id, receiptNumber: null },
+                    data: { receiptNumber },
+                });
+            }
+        } else if (newStatus === 'PENDING') {
+            // Never regress a terminal status back to PENDING on out-of-order delivery.
+            if (receiptNumber && !refundRecord.receiptNumber) {
+                await db.refund.updateMany({
+                    where: { id: refundRecord.id, receiptNumber: null },
+                    data: { receiptNumber },
+                });
+            }
+        } else if (newStatus === 'FAILED') {
+            const result = await db.refund.updateMany({
+                where: {
+                    id: refundRecord.id,
+                    status: { not: 'FAILED' },
+                },
+                data: {
+                    status: 'FAILED',
+                    ...(receiptNumber ? { receiptNumber } : {}),
+                },
+            });
+            transitionedToFailed = result.count === 1;
+            if (!transitionedToFailed && receiptNumber && !refundRecord.receiptNumber) {
+                await db.refund.updateMany({
+                    where: { id: refundRecord.id, receiptNumber: null },
+                    data: { receiptNumber },
+                });
+            }
+        } else if (newStatus === 'CANCELED') {
+            const result = await db.refund.updateMany({
+                where: {
+                    id: refundRecord.id,
+                    status: { notIn: ['SUCCEEDED', 'CANCELED'] },
+                },
+                data: {
+                    status: 'CANCELED',
+                    ...(receiptNumber ? { receiptNumber } : {}),
+                },
+            });
+            if (result.count === 0 && receiptNumber && !refundRecord.receiptNumber) {
+                await db.refund.updateMany({
+                    where: { id: refundRecord.id, receiptNumber: null },
+                    data: { receiptNumber },
+                });
+            }
         }
 
-        await prisma.gameServerOrder.update({
-            where: { id: refundRecord.orderId },
-            data: {
-                refundStatus: orderRefundStatus,
-                status: orderStatus,
-            },
-        });
+        const orderRefundState = await resolvedDeps.syncOrderRefundStatus(refundRecord.orderId);
 
-        logger.info('refund.updated processed', 'PAYMENT', {
+        log.info('refund.updated processed', 'PAYMENT', {
             userId: refundRecord.order.userId,
             gameServerId: refundRecord.order.gameServerId ?? undefined,
             details: {
                 refundRecordId: refundRecord.id,
                 stripeRefundId: refund.id,
                 newStatus,
-                totalSucceeded,
-                orderRefundStatus,
+                totalSucceeded: orderRefundState?.totalSucceeded ?? 0,
+                orderRefundStatus: orderRefundState?.orderRefundStatus,
             },
         });
 
         // If refund failed, alert via logging
-        if (newStatus === 'FAILED') {
-            logger.error('Refund FAILED - manual intervention required', 'PAYMENT', {
+        if (newStatus === 'FAILED' && transitionedToFailed) {
+            log.error('Refund FAILED - manual intervention required', 'PAYMENT', {
                 userId: refundRecord.order.userId,
                 gameServerId: refundRecord.order.gameServerId ?? undefined,
                 details: {
@@ -129,9 +463,12 @@ export async function handleRefundUpdated(refund: Stripe.Refund) {
         // the server or re-send the email.
         if (transitionedToSucceeded) {
             try {
-                await undoRefundedOrder(refundRecord.orderId, refundRecord.serverAction);
+                await resolvedDeps.undoRefundedOrder(
+                    refundRecord.orderId,
+                    refundRecord.serverAction,
+                );
             } catch (undoError) {
-                logger.error('Failed to undo refunded order', 'PAYMENT', {
+                log.error('Failed to undo refunded order', 'PAYMENT', {
                     userId: refundRecord.order.userId,
                     gameServerId: refundRecord.order.gameServerId ?? undefined,
                     details: {
@@ -145,7 +482,7 @@ export async function handleRefundUpdated(refund: Stripe.Refund) {
 
             // Send appropriate email based on refund type (WITHDRAWAL vs REFUND)
             try {
-                const orderWithDetails = await prisma.gameServerOrder.findUniqueOrThrow({
+                const orderWithDetails = await db.gameServerOrder.findUniqueOrThrow({
                     where: { id: refundRecord.orderId },
                     include: {
                         user: { select: { email: true, name: true } },
@@ -162,7 +499,7 @@ export async function handleRefundUpdated(refund: Stripe.Refund) {
 
                 if (refundRecord.type === 'WITHDRAWAL') {
                     // Withdrawal (Widerruf) — contract ends, legally required confirmation
-                    await sendWithdrawalEmail({
+                    await resolvedDeps.sendWithdrawalEmail({
                         userName: orderWithDetails.user.name ?? 'Kunde',
                         userEmail: orderWithDetails.user.email,
                         orderId: refundRecord.orderId,
@@ -176,7 +513,7 @@ export async function handleRefundUpdated(refund: Stripe.Refund) {
                     });
                 } else {
                     // Goodwill refund (Erstattung) — standard confirmation
-                    await sendRefundEmail({
+                    await resolvedDeps.sendRefundEmail({
                         userName: orderWithDetails.user.name ?? 'Kunde',
                         userEmail: orderWithDetails.user.email,
                         orderId: refundRecord.orderId,
@@ -192,7 +529,7 @@ export async function handleRefundUpdated(refund: Stripe.Refund) {
                     });
                 }
             } catch (emailError) {
-                logger.error('Failed to send refund/withdrawal confirmation email', 'PAYMENT', {
+                log.error('Failed to send refund/withdrawal confirmation email', 'PAYMENT', {
                     userId: refundRecord.order.userId,
                     gameServerId: refundRecord.order.gameServerId ?? undefined,
                     details: {
@@ -205,7 +542,7 @@ export async function handleRefundUpdated(refund: Stripe.Refund) {
             }
         }
     } catch (error) {
-        logger.error('Error handling refund.updated', 'PAYMENT', {
+        log.error('Error handling refund.updated', 'PAYMENT', {
             userId,
             gameServerId,
             details: { stripeRefundId: refund.id, error },
@@ -256,88 +593,103 @@ export async function handleChargeDisputeCreated(dispute: Stripe.Dispute) {
 /**
  * Reconcile a refund that was created outside our system (e.g. via Stripe Dashboard).
  * Creates a Refund record in our DB to keep state in sync.
+ *
+ * Returns an existing RefundWebhookRecord if a concurrent webhook already created
+ * or attached the record for `refund.id` (`P2002`), so `handleRefundUpdated` can
+ * continue its atomic status transition; otherwise returns `null`.
  */
-async function reconcileExternalRefund(refund: Stripe.Refund) {
+async function reconcileExternalRefund(
+    refund: Stripe.Refund,
+    { db, log, syncOrderRefundStatus: runSyncOrderRefundStatus }: ResolvedRefundWebhookDeps,
+): Promise<RefundWebhookRecord | null> {
     let userId: string | undefined;
     let gameServerId: string | undefined;
 
     try {
-        const paymentIntentId =
-            typeof refund.payment_intent === 'string'
-                ? refund.payment_intent
-                : refund.payment_intent?.id;
-        const chargeId = typeof refund.charge === 'string' ? refund.charge : refund.charge?.id;
+        const { paymentIntentId, chargeId } = getStripeRefundPaymentIds(refund);
 
         let order = null;
 
         if (paymentIntentId) {
-            order = await prisma.gameServerOrder.findFirst({
+            order = await db.gameServerOrder.findFirst({
                 where: { stripePaymentIntent: paymentIntentId },
             });
         }
 
         if (!order && chargeId) {
-            order = await prisma.gameServerOrder.findFirst({
+            order = await db.gameServerOrder.findFirst({
                 where: { stripeChargeId: chargeId },
             });
         }
 
         if (!order) {
-            logger.warn('reconcileExternalRefund: Could not find matching order', 'PAYMENT', {
+            log.warn('reconcileExternalRefund: Could not find matching order', 'PAYMENT', {
                 details: { stripeRefundId: refund.id, paymentIntentId, chargeId },
             });
-            return;
+            return null;
         }
         userId = order.userId;
         gameServerId = order.gameServerId ?? undefined;
 
-        const statusMap: Record<string, 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'CANCELED'> = {
-            pending: 'PENDING',
-            succeeded: 'SUCCEEDED',
-            failed: 'FAILED',
-            canceled: 'CANCELED',
-        };
-
         // Create the missing refund record
         // External refunds default to REFUND type with NONE server action
         // since we don't know the admin's intent
-        await prisma.refund.create({
-            data: {
-                orderId: order.id,
-                stripeRefundId: refund.id,
-                receiptNumber: refund.receipt_number ?? null,
-                amount: refund.amount,
-                reason: 'Externally created refund (Stripe Dashboard)',
-                internalNote: 'Auto-reconciled from webhook',
-                status: statusMap[refund.status ?? ''] ?? 'PENDING',
-                type: 'REFUND',
-                serverAction: 'NONE',
-                isAutomatic: false,
-                initiatedBy: null,
-            },
-        });
+        try {
+            await db.refund.create({
+                data: {
+                    orderId: order.id,
+                    stripeRefundId: refund.id,
+                    receiptNumber: refund.receipt_number ?? null,
+                    amount: refund.amount,
+                    reason: 'Externally created refund (Stripe Dashboard)',
+                    internalNote: 'Auto-reconciled from webhook',
+                    status: mapStripeRefundStatus(refund.status),
+                    type: 'REFUND',
+                    serverAction: 'NONE',
+                    isAutomatic: false,
+                    initiatedBy: null,
+                },
+            });
+        } catch (createError) {
+            if (isPrismaUniqueConstraintError(createError)) {
+                const existing = await db.refund.findUnique({
+                    where: { stripeRefundId: refund.id },
+                    include: { order: true },
+                });
+                if (existing) {
+                    log.info(
+                        'reconcileExternalRefund: Refund record already exists from concurrent webhook, continuing with update',
+                        'PAYMENT',
+                        {
+                            userId: existing.order.userId,
+                            gameServerId: existing.order.gameServerId ?? undefined,
+                            details: {
+                                orderId: existing.orderId,
+                                refundRecordId: existing.id,
+                                stripeRefundId: refund.id,
+                            },
+                        },
+                    );
+                    return existing;
+                }
 
-        // Update order status
-        const allRefunds = await prisma.refund.findMany({
-            where: { orderId: order.id },
-        });
+                log.warn(
+                    'reconcileExternalRefund: Unique constraint conflict but refund record could not be reloaded',
+                    'PAYMENT',
+                    {
+                        userId: order.userId,
+                        gameServerId: order.gameServerId ?? undefined,
+                        details: { orderId: order.id, stripeRefundId: refund.id },
+                    },
+                );
+                return null;
+            }
+            throw createError;
+        }
 
-        const totalRefunded = allRefunds
-            .filter((r) => r.status === 'SUCCEEDED' || r.status === 'PENDING')
-            .reduce((sum, r) => sum + r.amount, 0);
+        await runSyncOrderRefundStatus(order.id);
 
-        const priceCents = Math.round(order.price);
-        const isFullRefund = totalRefunded >= priceCents;
-
-        await prisma.gameServerOrder.update({
-            where: { id: order.id },
-            data: {
-                refundStatus: isFullRefund ? 'FULL' : 'PARTIAL',
-                status: isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
-            },
-        });
-
-        logger.info('External refund reconciled', 'PAYMENT', {
+        log.info('External refund reconciled', 'PAYMENT', {
             userId: order.userId,
             gameServerId: order.gameServerId ?? undefined,
             details: {
@@ -346,12 +698,14 @@ async function reconcileExternalRefund(refund: Stripe.Refund) {
                 amount: refund.amount,
             },
         });
+        return null;
     } catch (error) {
-        logger.error('Error reconciling external refund', 'PAYMENT', {
+        log.error('Error reconciling external refund', 'PAYMENT', {
             userId,
             gameServerId,
             details: { stripeRefundId: refund.id, error },
         });
+        return null;
     }
 }
 
