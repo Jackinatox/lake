@@ -309,12 +309,16 @@ model Refund {
   type         RefundType         @default(WITHDRAWAL) // Withdrawal (Widerruf) vs Refund (Erstattung)
   serverAction RefundServerAction @default(SUSPEND) // What to do with the server
 
-  isAutomatic Boolean @default(false) // True if requested by user within 14-day window
-  initiatedBy String? // User ID of admin who initiated, null if user self-service
+  isAutomatic   Boolean   @default(false) // True if requested by user within 14-day window
+  initiatedBy   String? // User ID of admin who initiated, null if user self-service
+  inFlightUntil DateTime? // Lease expiry while a Stripe refund submission/reconciliation is actively running
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Partial unique indexes enforced via migration `20261204000000_refund_concurrency_guards`:
+  // - "Refund_orderId_unsubmitted_pending_key" ON ("orderId") WHERE "status" = 'PENDING' AND "stripeRefundId" IS NULL
+  // - "Refund_orderId_active_automatic_key" ON ("orderId") WHERE "isAutomatic" = true AND "status" IN ('PENDING', 'SUCCEEDED')
   @@index([orderId])
   @@index([stripeRefundId])
 }

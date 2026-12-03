@@ -12,6 +12,7 @@ import { Euro } from '@/components/Euro';
 import { FreeServerSection } from './FreeServerSection';
 import { Separator } from '@/components/ui/separator';
 import { hasGameIcon } from '@/lib/gameIcons';
+import { isBlockingWithdrawalRefund } from '@/lib/refund/refundLogic';
 
 async function PaymentList() {
     const session = await auth.api.getSession({
@@ -42,7 +43,14 @@ async function PaymentList() {
                 },
             },
             refunds: {
-                select: { amount: true, status: true, isAutomatic: true, type: true },
+                select: {
+                    amount: true,
+                    status: true,
+                    isAutomatic: true,
+                    type: true,
+                    stripeRefundId: true,
+                    inFlightUntil: true,
+                },
             },
         },
         orderBy: { createdAt: 'desc' },
@@ -96,7 +104,7 @@ async function PaymentList() {
             .filter((r) => r.status === 'SUCCEEDED')
             .reduce((sum, r) => sum + r.amount, 0),
         hasUserRefund: pay.refunds.some(
-            (r) => r.type === 'WITHDRAWAL' && (r.status === 'SUCCEEDED' || r.status === 'PENDING'),
+            (r) => r.type === 'WITHDRAWAL' && isBlockingWithdrawalRefund(r),
         ),
     });
     const paidRows = paidPayments.map(toRow);

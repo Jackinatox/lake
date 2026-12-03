@@ -1,15 +1,42 @@
 'use server';
 
+import { RefundServerAction, RefundType } from '@/app/client/generated/browser';
+import type { GameServerOrder, Refund } from '@/app/client/generated/client';
 import { auth } from '@/auth';
+import { formatEuro } from '@/lib/GlobalFunctions/formatEuro';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
+import {
+    REFUND_IN_FLIGHT_LEASE_MS,
+    calculateRemainingRefundableCents,
+    calculateWithdrawalEligibility,
+    isPastStaleReconcileWindow,
+    isWithinStripeIdempotencyWindow,
+} from '@/lib/refund/refundLogic';
+import {
+    claimUnsubmittedRefundInTx,
+    finalizeSubmittedRefund,
+    markUnsubmittedRefundFailed,
+    releaseRefundLease,
+} from '@/lib/refund/refundPersistence';
+import {
+    buildAdminRefundIdempotencyKey,
+    buildAdminRefundStripeParams,
+    executeStripeRefundWithRecovery,
+    findMatchingStripeRefund,
+    getStripeRefundErrorMessage,
+    isPrismaUniqueConstraintError,
+} from '@/lib/refund/stripeRefundExecution';
 import { stripe } from '@/lib/stripe';
-import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
 import { adminRefundSchema, refundRequestSchema } from '@/lib/validation/order';
 import Stripe from 'stripe';
 import { headers } from 'next/headers';
-import { RefundServerAction, RefundType } from '@/app/client/generated/browser';
-import { formatEuro } from '@/lib/GlobalFunctions/formatEuro';
+
+const REFUND_IN_PROGRESS_MESSAGE =
+    'A refund is already being processed for this order. Please wait a moment and try again.';
+
+const PENDING_VERIFICATION_MESSAGE =
+    'A previous refund attempt for this order is still pending verification. Please retry the same refund or wait a couple of minutes.';
 
 export type AdminRefundParams = {
     orderId: string;
@@ -19,6 +46,16 @@ export type AdminRefundParams = {
     reason?: string;
     internalNote?: string;
 };
+
+type AdminRefundOrder = GameServerOrder & {
+    refunds: Refund[];
+    user: { email: string; name: string; username: string | null; id: string };
+};
+
+type AdminRefundReservation =
+    | { kind: 'rejected'; message: string }
+    | { kind: 'created'; order: AdminRefundOrder; refundRecord: Refund }
+    | { kind: 'reconcile'; order: AdminRefundOrder; refundRecord: Refund };
 
 /**
  * Admin-initiated refund or withdrawal.
@@ -37,147 +74,457 @@ export async function adminRefund(
     const { orderId, amountCents, type, serverAction, reason, internalNote } =
         adminRefundSchema.parse(params);
 
-    const order = await prisma.gameServerOrder.findUniqueOrThrow({
-        where: { id: orderId },
-        include: {
-            refunds: true,
-            user: { select: { email: true, name: true, username: true, id: true } },
-        },
-    });
-
-    if (!order.stripePaymentIntent && !order.stripeChargeId) {
-        return { success: false, message: 'No Stripe payment found for this order' };
-    }
-
-    // Calculate already refunded amount
-    const alreadyRefundedCents = order.refunds
-        .filter((r) => r.status === 'SUCCEEDED' || r.status === 'PENDING')
-        .reduce((sum, r) => sum + r.amount, 0);
-
-    const priceCents = Math.round(order.price);
-    const remainingBalance = priceCents - alreadyRefundedCents;
-
-    if (amountCents > remainingBalance) {
-        return {
-            success: false,
-            message: `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(remainingBalance, 'de')})`,
-        };
-    }
-
     const typeLabel = type === 'WITHDRAWAL' ? 'Withdrawal (Widerruf)' : 'Refund (Erstattung)';
 
-    try {
-        // Create refund record in DB as PENDING
-        const refundRecord = await prisma.refund.create({
-            data: {
-                orderId: order.id,
-                amount: amountCents,
-                reason:
-                    reason ??
-                    (type === 'WITHDRAWAL'
-                        ? 'Admin-initiated withdrawal (Widerruf)'
-                        : 'Admin-initiated refund'),
-                internalNote: internalNote ?? null,
-                status: 'PENDING',
-                type,
-                serverAction,
-                isAutomatic: false,
-                initiatedBy: session.user.id,
-            },
-        });
+    for (let pass = 0; pass < 2; pass++) {
+        let reservation: AdminRefundReservation;
+        try {
+            reservation = await prisma.$transaction(async (tx) => {
+                // Serialize refund creation/reconciliation per order without holding
+                // the Postgres transaction or row lock open across Stripe HTTP calls.
+                await tx.$queryRaw`
+                    SELECT "id" FROM "GameServerOrder" WHERE "id" = ${orderId} FOR UPDATE
+                `;
 
-        // Create the Stripe refund
-        const refundParams: Stripe.RefundCreateParams = {
-            amount: amountCents,
-            reason: 'requested_by_customer',
-            metadata: {
-                order_id: order.id,
-                refund_record_id: refundRecord.id,
-                admin_id: session.user.id,
-                refund_type: type,
-                server_action: serverAction,
-                internal_note: internalNote ?? '',
-            },
-        };
+                const order = await tx.gameServerOrder.findUniqueOrThrow({
+                    where: { id: orderId },
+                    include: {
+                        refunds: true,
+                        user: { select: { email: true, name: true, username: true, id: true } },
+                    },
+                });
 
-        if (order.stripePaymentIntent) {
-            refundParams.payment_intent = order.stripePaymentIntent;
-        } else if (order.stripeChargeId) {
-            refundParams.charge = order.stripeChargeId;
+                if (!order.stripePaymentIntent && !order.stripeChargeId) {
+                    return {
+                        kind: 'rejected',
+                        message: 'No Stripe payment found for this order',
+                    };
+                }
+
+                const now = new Date();
+                const leaseUntil = new Date(now.getTime() + REFUND_IN_FLIGHT_LEASE_MS);
+                const claim = await claimUnsubmittedRefundInTx(tx, order.refunds, now, leaseUntil);
+
+                if (claim.status === 'in_flight') {
+                    return { kind: 'rejected', message: REFUND_IN_PROGRESS_MESSAGE };
+                }
+
+                if (claim.status === 'claimed') {
+                    return {
+                        kind: 'reconcile',
+                        order,
+                        refundRecord: claim.refundRecord,
+                    };
+                }
+
+                const { remainingBalanceCents } = calculateRemainingRefundableCents(
+                    order.price,
+                    order.refunds,
+                );
+
+                if (amountCents > remainingBalanceCents) {
+                    return {
+                        kind: 'rejected',
+                        message: `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(remainingBalanceCents, 'de')})`,
+                    };
+                }
+
+                const refundRecord = await tx.refund.create({
+                    data: {
+                        orderId: order.id,
+                        amount: amountCents,
+                        reason:
+                            reason ??
+                            (type === 'WITHDRAWAL'
+                                ? 'Admin-initiated withdrawal (Widerruf)'
+                                : 'Admin-initiated refund'),
+                        internalNote: internalNote ?? null,
+                        status: 'PENDING',
+                        type,
+                        serverAction,
+                        isAutomatic: false,
+                        initiatedBy: session.user.id,
+                        inFlightUntil: leaseUntil,
+                    },
+                });
+
+                return { kind: 'created', order, refundRecord };
+            });
+        } catch (error) {
+            if (isPrismaUniqueConstraintError(error)) {
+                return { success: false, message: REFUND_IN_PROGRESS_MESSAGE };
+            }
+            throw error;
         }
 
-        const stripeRefund = await stripe.refunds.create(refundParams, {
-            idempotencyKey: `admin-refund-${order.id}-${refundRecord.id}`,
-        });
+        if (reservation.kind === 'rejected') {
+            return { success: false, message: reservation.message };
+        }
 
-        // Only persist the Stripe refund ID. Status stays PENDING until the
-        // webhook confirms it — the webhook is what runs undoRefundedOrder.
-        await prisma.refund.update({
-            where: { id: refundRecord.id },
-            data: {
-                stripeRefundId: stripeRefund.id,
-            },
-        });
+        const { order, refundRecord } = reservation;
 
-        // Calculate total refunded to determine refund status
-        const totalRefunded = alreadyRefundedCents + amountCents;
-        const isFullRefund = totalRefunded >= priceCents;
-
-        // Update order refund status
-        await prisma.gameServerOrder.update({
-            where: { id: order.id },
-            data: {
-                refundStatus: isFullRefund ? 'FULL' : 'PARTIAL',
-                status: isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
-            },
-        });
-
-        logger.info(`Admin ${typeLabel} created`, 'PAYMENT', {
-            userId: order.userId,
-            gameServerId: order.gameServerId ?? undefined,
-            details: {
-                adminUserId: session.user.id,
-                orderId: order.id,
-                refundId: refundRecord.id,
-                stripeRefundId: stripeRefund.id,
-                amountCents,
-                type,
-                serverAction,
-                isFullRefund,
-                targetUser: order.user.email,
-                internalNote,
-            },
-        });
-
-        return {
-            success: true,
-            message: `${typeLabel} of ${formatEuro(amountCents, 'de')} has been initiated for order ${order.id}`,
-        };
-    } catch (error) {
-        logger.error(`Failed to create admin ${typeLabel}`, 'PAYMENT', {
-            userId: order.userId,
-            gameServerId: order.gameServerId ?? undefined,
-            details: {
-                adminUserId: session.user.id,
-                orderId: order.id,
-                amountCents,
-                type,
-                serverAction,
-                error,
-            },
-        });
-
-        if (error instanceof stripe.errors.StripeError) {
-            if (error.code === 'charge_already_refunded') {
-                return { success: false, message: 'This charge has already been fully refunded' };
+        if (reservation.kind === 'reconcile') {
+            let existingStripeRefund: Stripe.Refund | null;
+            try {
+                existingStripeRefund = await findMatchingStripeRefund(
+                    stripe,
+                    order,
+                    refundRecord.id,
+                );
+            } catch (lookupError) {
+                await releaseRefundLease(refundRecord.id).catch(() => {});
+                logger.error(`Failed to reconcile pending admin ${typeLabel}`, 'PAYMENT', {
+                    userId: order.userId,
+                    gameServerId: order.gameServerId ?? undefined,
+                    details: {
+                        adminUserId: session.user.id,
+                        orderId: order.id,
+                        refundId: refundRecord.id,
+                        amountCents,
+                        type,
+                        serverAction,
+                        error: lookupError,
+                    },
+                });
+                return {
+                    success: false,
+                    message: 'An error occurred while processing the request',
+                };
             }
-            if (error.code === 'amount_too_large') {
-                return { success: false, message: 'Refund amount exceeds the original charge' };
+
+            const isSameAdminAttempt =
+                !refundRecord.isAutomatic &&
+                refundRecord.amount === amountCents &&
+                refundRecord.type === type &&
+                refundRecord.serverAction === serverAction;
+
+            if (existingStripeRefund) {
+                const refundDidNotFail =
+                    existingStripeRefund.status !== 'failed' &&
+                    existingStripeRefund.status !== 'canceled';
+
+                try {
+                    const orderRefundUpdate = await finalizeSubmittedRefund(
+                        order.id,
+                        order.price,
+                        refundRecord.id,
+                        existingStripeRefund,
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                        },
+                    );
+
+                    if (isSameAdminAttempt && refundDidNotFail) {
+                        logger.info(`Recovered existing admin ${typeLabel}`, 'PAYMENT', {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                            details: {
+                                adminUserId: session.user.id,
+                                orderId: order.id,
+                                refundId: refundRecord.id,
+                                stripeRefundId: existingStripeRefund.id,
+                                amountCents: refundRecord.amount,
+                                type: refundRecord.type,
+                                serverAction: refundRecord.serverAction,
+                                isFullRefund: orderRefundUpdate.isFullRefund,
+                                targetUser: order.user.email,
+                                internalNote: refundRecord.internalNote,
+                            },
+                        });
+                        return {
+                            success: true,
+                            message: `${typeLabel} of ${formatEuro(amountCents, 'de')} has been initiated for order ${order.id}`,
+                        };
+                    }
+                } catch (dbError) {
+                    logger.error(
+                        `Failed to finalize reconciled admin ${typeLabel} in database`,
+                        'PAYMENT',
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                            details: {
+                                adminUserId: session.user.id,
+                                orderId: order.id,
+                                refundId: refundRecord.id,
+                                stripeRefundId: existingStripeRefund.id,
+                                error: dbError,
+                            },
+                        },
+                    );
+                    if (isSameAdminAttempt && refundDidNotFail) {
+                        return {
+                            success: true,
+                            message: `${typeLabel} of ${formatEuro(amountCents, 'de')} has been initiated for order ${order.id}`,
+                        };
+                    }
+                    return {
+                        success: false,
+                        message: 'An error occurred while processing the request',
+                    };
+                }
+
+                // Either an unrelated/user refund finished or Stripe marked it failed/canceled.
+                // Re-evaluate remaining balance on pass 2.
+                continue;
+            }
+
+            const now = new Date();
+            if (
+                isSameAdminAttempt &&
+                isWithinStripeIdempotencyWindow(refundRecord.createdAt, now)
+            ) {
+                // Replay the exact same Stripe request and idempotency key below.
+            } else if (isPastStaleReconcileWindow(refundRecord.createdAt, now)) {
+                await markUnsubmittedRefundFailed(refundRecord.id);
+                continue;
+            } else {
+                await releaseRefundLease(refundRecord.id).catch(() => {});
+                return { success: false, message: PENDING_VERIFICATION_MESSAGE };
             }
         }
 
-        return { success: false, message: 'An error occurred while processing the request' };
+        const refundParams = buildAdminRefundStripeParams(order, refundRecord, session.user.id);
+        const idempotencyKey = buildAdminRefundIdempotencyKey(order.id, refundRecord.id);
+
+        return await executeStripeRefundWithRecovery<{ success: boolean; message: string }>({
+            stripeClient: stripe,
+            order,
+            refundRecordId: refundRecord.id,
+            refundParams,
+            idempotencyKey,
+            onSucceeded: async (stripeRefund) => {
+                // Only persist the Stripe refund ID here. Status stays PENDING until the
+                // webhook confirms it — the webhook is what runs undoRefundedOrder.
+                let isFullRefund = false;
+                try {
+                    const orderRefundUpdate = await finalizeSubmittedRefund(
+                        order.id,
+                        order.price,
+                        refundRecord.id,
+                        stripeRefund,
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                        },
+                    );
+                    isFullRefund = orderRefundUpdate.isFullRefund;
+                } catch (dbError) {
+                    logger.error(
+                        `Stripe admin ${typeLabel} succeeded but failed to update database`,
+                        'PAYMENT',
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                            details: {
+                                adminUserId: session.user.id,
+                                orderId: order.id,
+                                refundId: refundRecord.id,
+                                stripeRefundId: stripeRefund.id,
+                                error: dbError,
+                            },
+                        },
+                    );
+                }
+
+                if (stripeRefund.status === 'failed' || stripeRefund.status === 'canceled') {
+                    logger.error(
+                        `Stripe returned terminal failed/canceled admin ${typeLabel}`,
+                        'PAYMENT',
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                            details: {
+                                adminUserId: session.user.id,
+                                orderId: order.id,
+                                refundId: refundRecord.id,
+                                stripeRefundId: stripeRefund.id,
+                                stripeStatus: stripeRefund.status,
+                            },
+                        },
+                    );
+                    return {
+                        success: false,
+                        message: 'An error occurred while processing the request',
+                    };
+                }
+
+                logger.info(`Admin ${typeLabel} created`, 'PAYMENT', {
+                    userId: order.userId,
+                    gameServerId: order.gameServerId ?? undefined,
+                    details: {
+                        adminUserId: session.user.id,
+                        orderId: order.id,
+                        refundId: refundRecord.id,
+                        stripeRefundId: stripeRefund.id,
+                        amountCents: refundRecord.amount,
+                        type: refundRecord.type,
+                        serverAction: refundRecord.serverAction,
+                        isFullRefund,
+                        targetUser: order.user.email,
+                        internalNote: refundRecord.internalNote,
+                    },
+                });
+
+                return {
+                    success: true,
+                    message: `${typeLabel} of ${formatEuro(refundRecord.amount, 'de')} has been initiated for order ${order.id}`,
+                };
+            },
+            onDefiniteRejection: async (error) => {
+                await markUnsubmittedRefundFailed(refundRecord.id).catch((cleanupError) => {
+                    logger.error(
+                        `Failed to mark rejected admin ${typeLabel} as FAILED`,
+                        'PAYMENT',
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                            details: {
+                                adminUserId: session.user.id,
+                                orderId: order.id,
+                                refundId: refundRecord.id,
+                                error: cleanupError,
+                            },
+                        },
+                    );
+                });
+
+                logger.error(`Failed to create admin ${typeLabel}`, 'PAYMENT', {
+                    userId: order.userId,
+                    gameServerId: order.gameServerId ?? undefined,
+                    details: {
+                        adminUserId: session.user.id,
+                        orderId: order.id,
+                        refundId: refundRecord.id,
+                        amountCents: refundRecord.amount,
+                        type: refundRecord.type,
+                        serverAction: refundRecord.serverAction,
+                        error,
+                    },
+                });
+
+                return {
+                    success: false,
+                    message: getStripeRefundErrorMessage(
+                        error,
+                        'An error occurred while processing the request',
+                    ),
+                };
+            },
+            onRecoveredFromStripe: async (matchedStripeRefund) => {
+                let isFullRefund = false;
+                try {
+                    const orderRefundUpdate = await finalizeSubmittedRefund(
+                        order.id,
+                        order.price,
+                        refundRecord.id,
+                        matchedStripeRefund,
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                        },
+                    );
+                    isFullRefund = orderRefundUpdate.isFullRefund;
+                } catch (dbError) {
+                    logger.error(
+                        `Recovered Stripe admin ${typeLabel} but failed to persist in database`,
+                        'PAYMENT',
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                            details: {
+                                adminUserId: session.user.id,
+                                orderId: order.id,
+                                refundId: refundRecord.id,
+                                stripeRefundId: matchedStripeRefund.id,
+                                error: dbError,
+                            },
+                        },
+                    );
+                }
+
+                if (
+                    matchedStripeRefund.status === 'failed' ||
+                    matchedStripeRefund.status === 'canceled'
+                ) {
+                    return {
+                        success: false,
+                        message: 'An error occurred while processing the request',
+                    };
+                }
+
+                logger.info(`Admin ${typeLabel} recovered after Stripe error`, 'PAYMENT', {
+                    userId: order.userId,
+                    gameServerId: order.gameServerId ?? undefined,
+                    details: {
+                        adminUserId: session.user.id,
+                        orderId: order.id,
+                        refundId: refundRecord.id,
+                        stripeRefundId: matchedStripeRefund.id,
+                        amountCents: refundRecord.amount,
+                        type: refundRecord.type,
+                        serverAction: refundRecord.serverAction,
+                        isFullRefund,
+                        targetUser: order.user.email,
+                        internalNote: refundRecord.internalNote,
+                    },
+                });
+
+                return {
+                    success: true,
+                    message: `${typeLabel} of ${formatEuro(refundRecord.amount, 'de')} has been initiated for order ${order.id}`,
+                };
+            },
+            onAmbiguousFailure: async (error, recoveryLookupError) => {
+                await releaseRefundLease(refundRecord.id).catch((releaseError) => {
+                    logger.error(
+                        `Failed to release lease after ambiguous Stripe error for admin ${typeLabel}`,
+                        'PAYMENT',
+                        {
+                            userId: order.userId,
+                            gameServerId: order.gameServerId ?? undefined,
+                            details: {
+                                adminUserId: session.user.id,
+                                orderId: order.id,
+                                refundId: refundRecord.id,
+                                error: releaseError,
+                            },
+                        },
+                    );
+                });
+
+                logger.error(
+                    `Failed to create admin ${typeLabel} (ambiguous Stripe error)`,
+                    'PAYMENT',
+                    {
+                        userId: order.userId,
+                        gameServerId: order.gameServerId ?? undefined,
+                        details: {
+                            adminUserId: session.user.id,
+                            orderId: order.id,
+                            refundId: refundRecord.id,
+                            amountCents: refundRecord.amount,
+                            type: refundRecord.type,
+                            serverAction: refundRecord.serverAction,
+                            error,
+                            recoveryLookupError,
+                        },
+                    },
+                );
+
+                return {
+                    success: false,
+                    message: getStripeRefundErrorMessage(
+                        error,
+                        'An error occurred while processing the request',
+                    ),
+                };
+            },
+        });
     }
+
+    return { success: false, message: 'An error occurred while processing the request' };
 }
 
 /**

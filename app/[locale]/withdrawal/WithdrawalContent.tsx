@@ -9,7 +9,7 @@ import { Euro } from '@/components/Euro';
 import { Separator } from '@/components/ui/separator';
 import { WithdrawableOrderItem } from './WithdrawableOrderItem';
 import { RefundHistoryItem } from './RefundHistoryItem';
-import { WITHDRAWAL_WINDOW_DAYS } from '@/lib/refund/refundLogic';
+import { isBlockingWithdrawalRefund, WITHDRAWAL_WINDOW_DAYS } from '@/lib/refund/refundLogic';
 import { Link } from '@/i18n/navigation';
 
 export async function WithdrawalContent() {
@@ -44,6 +44,8 @@ export async function WithdrawalContent() {
                     status: true,
                     type: true,
                     isAutomatic: true,
+                    stripeRefundId: true,
+                    inFlightUntil: true,
                     reason: true,
                     receiptNumber: true,
                     createdAt: true,
@@ -57,10 +59,7 @@ export async function WithdrawalContent() {
     // Filter out orders where the user already used their withdrawal right
     const withdrawableOrders = eligibleOrders.filter((order) => {
         const hasUsedWithdrawal = order.refunds.some(
-            (r) =>
-                r.isAutomatic &&
-                r.type === 'WITHDRAWAL' &&
-                (r.status === 'SUCCEEDED' || r.status === 'PENDING'),
+            (r) => r.isAutomatic && r.type === 'WITHDRAWAL' && isBlockingWithdrawalRefund(r),
         );
         return !hasUsedWithdrawal && order.refundStatus !== 'FULL';
     });
