@@ -4,6 +4,7 @@ import { auth } from '@/auth';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
+import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
 import { stripe } from '@/lib/stripe';
 import { refundRequestSchema } from '@/lib/validation/order';
 import Stripe from 'stripe';
@@ -134,33 +135,15 @@ export async function requestUserWithdrawal(orderId: string): Promise<
             idempotencyKey: `refund-${order.id}-${refundRecord.id}`,
         });
 
-        // Only persist the Stripe refund ID here. Status stays PENDING until the
-        // webhook (refund.created / refund.updated) confirms it — that's the only
-        // path that runs undoRefundedOrder, so skipping it leaves the server live.
-        await prisma.refund.update({
-            where: { id: refundRecord.id },
-            data: {
-                stripeRefundId: stripeRefund.id,
-            },
-        });
+        // Only persist the Stripe refund ID here if the webhook hasn't already
+        // attached it. Status stays PENDING until the webhook confirms it —
+        // that's the only path that runs undoRefundedOrder, so skipping it leaves the server live.
+        await attachStripeRefundId(refundRecord.id, stripeRefund.id);
 
-        // Calculate total refunded to determine refund status
-        const totalRefunded =
-            order.refunds
-                .filter((r) => r.status === 'SUCCEEDED' || r.status === 'PENDING')
-                .reduce((sum, r) => sum + r.amount, 0) + eligibility.refundableAmountCents;
-
-        const priceCents = Math.round(order.price);
-        const isFullRefund = totalRefunded >= priceCents;
-
-        // Update order refund status
-        await prisma.gameServerOrder.update({
-            where: { id: order.id },
-            data: {
-                refundStatus: isFullRefund ? 'FULL' : 'PARTIAL',
-                status: isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
-            },
-        });
+        // Recompute order refund status from current DB state so we never
+        // clobber a newer status already written by a racing webhook.
+        const orderRefundState = await syncOrderRefundStatus(order.id);
+        const isFullRefund = orderRefundState?.orderRefundStatus === 'FULL';
 
         logger.info('User withdrawal (Widerruf) created', 'PAYMENT', {
             userId: session.user.id,
