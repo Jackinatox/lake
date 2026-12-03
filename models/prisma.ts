@@ -72,7 +72,15 @@ export type FreeServerPayment = Prisma.GameServerOrderGetPayload<{
 export type PaymentWithRefunds = Prisma.GameServerOrderGetPayload<{
     include: {
         gameServer: { select: { ptServerId: true; status: true; type: true; id: true } };
-        refunds: { select: { amount: true; status: true; type: true; isAutomatic: true } };
+        refunds: {
+            select: {
+                amount: true;
+                status: true;
+                type: true;
+                isAutomatic: true;
+                serverAction: true;
+            };
+        };
     };
 }>;
 

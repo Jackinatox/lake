@@ -6,12 +6,14 @@ import upgradeGameServer, {
     type UpgradePreviousState,
 } from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
 import type { GameServerOrder } from '@/app/client/generated/browser';
+import {
+    activePaidOrderWhere,
+    isActivePaidOrder,
+    orderEndingRefundSelect,
+} from '@/lib/refund/activeOrders';
 
 /** Delays between attempts: a short Pterodactyl hiccup is over after a few seconds. */
 const RETRY_DELAYS_MS = [5_000, 30_000];
-
-/** Statuses of an order that has been (at least partly) paid and was applied to the server. */
-const PAID_STATUSES = ['PAID', 'PARTIALLY_REFUNDED'] as const;
 
 /**
  * Applies a paid `UPGRADE` order to its server, retrying a failed attempt twice. Idempotent:
@@ -54,12 +56,21 @@ export type RetryUpgradeResult = { success: true } | { success: false; error: st
 export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpgradeResult> {
     const order = await prisma.gameServerOrder.findUnique({
         where: { id: orderId },
-        include: { gameServer: { select: { status: true } } },
+        include: {
+            gameServer: { select: { status: true } },
+            refunds: { select: orderEndingRefundSelect },
+        },
     });
 
     if (!order || order.type !== 'UPGRADE') return { success: false, error: 'No upgrade order' };
-    if (order.status !== 'PAID') {
-        return { success: false, error: `Order is ${order.status}, not PAID` };
+    if (!isActivePaidOrder(order)) {
+        return {
+            success: false,
+            error:
+                order.status === 'PAID' || order.status === 'PARTIALLY_REFUNDED'
+                    ? 'Order was withdrawn or reverted by a refund'
+                    : `Order is ${order.status}, not an active paid order`,
+        };
     }
     if (order.provisioningStatus !== 'FAILED') {
         return { success: false, error: 'This upgrade was already applied' };
@@ -70,9 +81,9 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
 
     const newer = await prisma.gameServerOrder.count({
         where: {
+            ...activePaidOrderWhere(),
             gameServerId: order.gameServerId,
             id: { not: order.id },
-            status: { in: [...PAID_STATUSES] },
             createdAt: { gt: order.createdAt },
         },
     });

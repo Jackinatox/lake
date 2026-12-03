@@ -19,6 +19,7 @@
  */
 import prisma from '@/lib/prisma';
 import { allocationLimitToKeep } from '@/lib/Pterodactyl/allocationLimit';
+import { appliedActiveOrderWhere } from '@/lib/refund/activeOrders';
 
 const APPLY = process.argv.includes('--apply');
 // The application API is rate limited (default 240 req/min); stay well below it.
@@ -109,7 +110,7 @@ const servers = await prisma.gameServer.findMany({
         allocations: true,
         status: true,
         ServerOrder: {
-            where: { status: { in: ['PAID', 'PARTIALLY_REFUNDED'] } },
+            where: appliedActiveOrderWhere(),
             orderBy: { createdAt: 'desc' },
             take: 1,
             select: { id: true, allocations: true },
