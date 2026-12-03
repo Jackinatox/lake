@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import toggleSuspendGameServer from '@/lib/Pterodactyl/suspendServer/suspendServer';
 import { RefundServerAction } from '@/app/client/generated/browser';
 import { allocationLimitToKeep } from '@/lib/Pterodactyl/allocationLimit';
+import { appliedActiveOrderWhere } from './activeOrders';
 
 /**
  * Execute the server-side effect of a refund/withdrawal.
@@ -79,6 +80,7 @@ export async function undoRefundedOrder(
                 break;
             }
 
+            case 'CONFIGURED':
             case 'NEW':
             case 'PACKAGE':
             case 'FREE_SERVER': {
@@ -136,8 +138,9 @@ export async function undoRefundedOrder(
 /**
  * Revert a server to the state it was in before the given order was applied.
  *
- * Finds the most recent PAID order for the same server created before this one
- * and restores the server's resources (CPU, RAM, disk, backups) AND expiry date.
+ * Finds the most recent still-active applied order for the same server created before
+ * this one (excluding withdrawn/reverted orders and unapplied upgrades) and restores the
+ * server's resources (CPU, RAM, disk, backups, allocations, tier) AND expiry date.
  *
  * This handles:
  * - Pure resource upgrades (different CPU/RAM, same or new expiry)
@@ -153,11 +156,11 @@ async function revertToPreviousOrder(refundedOrderId: string, gameServerId: stri
         where: { id: refundedOrderId },
     });
 
-    // Find the most recent PAID order for the same server before this one
+    // Find the most recent active, applied order for the same server before this one
     const previousOrder = await prisma.gameServerOrder.findFirst({
         where: {
+            ...appliedActiveOrderWhere(),
             gameServerId: gameServerId,
-            status: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
             id: { not: refundedOrderId },
             createdAt: { lt: refundedOrder.createdAt },
         },

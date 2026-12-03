@@ -12,6 +12,7 @@ import { Euro } from '@/components/Euro';
 import { FreeServerSection } from './FreeServerSection';
 import { Separator } from '@/components/ui/separator';
 import { hasGameIcon } from '@/lib/gameIcons';
+import { isOrderEndingRefund } from '@/lib/refund/activeOrders';
 
 async function PaymentList() {
     const session = await auth.api.getSession({
@@ -42,7 +43,13 @@ async function PaymentList() {
                 },
             },
             refunds: {
-                select: { amount: true, status: true, isAutomatic: true, type: true },
+                select: {
+                    amount: true,
+                    status: true,
+                    isAutomatic: true,
+                    type: true,
+                    serverAction: true,
+                },
             },
         },
         orderBy: { createdAt: 'desc' },
@@ -98,6 +105,7 @@ async function PaymentList() {
         hasUserRefund: pay.refunds.some(
             (r) => r.type === 'WITHDRAWAL' && (r.status === 'SUCCEEDED' || r.status === 'PENDING'),
         ),
+        isOrderEnded: pay.refunds.some(isOrderEndingRefund),
     });
     const paidRows = paidPayments.map(toRow);
     const freeRows = freeServerPayments.map(toRow);

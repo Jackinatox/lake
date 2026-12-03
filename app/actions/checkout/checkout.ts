@@ -10,6 +10,7 @@ import { getFreeTierConfigCached } from '@/lib/free-tier/config';
 import { checkFreeServerEligibility, notifyFreeServerCreated } from '@/lib/freeServer';
 import { getKeyValueBooleanFresh, getKeyValueNumber } from '@/lib/keyValue';
 import { refuseIfSuspended, SERVER_SUSPENDED_MESSAGE } from '@/lib/gameserver/requireUnsuspended';
+import { activePaidOrderWhere } from '@/lib/refund/activeOrders';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import {
@@ -308,9 +309,9 @@ async function checkoutServerChange(
     // from that and, once applied, overwrite the paid order. See docs/server-upgrade.md.
     const unapplied = await prisma.gameServerOrder.findFirst({
         where: {
+            ...activePaidOrderWhere(),
             gameServerId: server.id,
             type: 'UPGRADE',
-            status: 'PAID',
             provisioningStatus: { not: 'SUBMITTED' },
         },
         select: { id: true, provisioningStatus: true },

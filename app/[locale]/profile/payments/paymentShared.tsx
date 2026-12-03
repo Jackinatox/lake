@@ -37,6 +37,8 @@ export type PaymentRow = {
     totalRefundedCents?: number;
     /** The user already used the withdrawal right on this order. */
     hasUserRefund?: boolean;
+    /** An active withdrawal or SHORTEN/SUSPEND refund has ended this order. */
+    isOrderEnded?: boolean;
 };
 
 export function formatOrderDate(date: Date, locale: string) {
@@ -85,11 +87,12 @@ export function getOrderRefundState(row: PaymentRow) {
     const isPartiallyRefunded =
         row.refundStatus === 'PARTIAL' || row.orderStatus === 'PARTIALLY_REFUNDED';
     const isWithdrawn = !!row.hasUserRefund;
+    const isEndedByRefund = !!row.isOrderEnded || isWithdrawn;
     const canRequestRefund =
         !!row.orderId &&
         !isFreeServer &&
         !isRefunded &&
-        !isWithdrawn &&
+        !isEndedByRefund &&
         (row.orderStatus === 'PAID' || row.orderStatus === 'PARTIALLY_REFUNDED');
 
     const refundLabelKey = isRefunded
