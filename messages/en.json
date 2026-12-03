@@ -556,7 +556,13 @@
       },
       "errors": {
         "loginFailed": "Login failed",
-        "unexpected": "Unexpected error"
+        "unexpected": "Unexpected error",
+        "twoFactorOAuthNotSupported": "This account has two-factor authentication enabled, so sign-in with Discord or Google is disabled. Please sign in with your email and password instead (or use \"Forgot your password?\" if you haven't set one yet).",
+        "oauthEmailNotVerified": "Your email address must be verified with Discord or Google before you can sign in.",
+        "oauthAccountNotLinked": "This social account could not be linked to an existing account. Make sure your email is verified on both accounts, or sign in with your existing method.",
+        "oauthEmailNotFound": "Your OAuth provider did not return an email address. Please ensure your account has a verified email and try again.",
+        "oauthCancelled": "Sign-in with your social provider was cancelled.",
+        "oauthFailed": "Social sign-in failed. Please try again or sign in with your email and password."
       },
       "twoFactor": {
         "title": "Two-Factor Authentication",
@@ -864,7 +870,9 @@
       "passwordPlaceholder": "Your current password",
       "passwordStepDescription": "Confirm your password to start setting up two-factor authentication.",
       "continueButton": "Continue",
-      "oauthBlockedMessage": "You're signed in via {provider}. Two-factor authentication is only available for email/password accounts — sign in with your email and password to manage it."
+      "oauthBlockedMessage": "You're signed in via {provider}. Two-factor authentication is only available for email/password sign-in — enabling 2FA disables Discord and Google sign-in for your account. Sign in with your email and password to manage it.",
+      "oauthDisabledNotice": "Discord and Google sign-in are disabled while 2FA is active. Use your email or username, password, and authenticator app to sign in.",
+      "oauthDisabledSetupNotice": "While 2FA is enabled, Discord and Google sign-in will be disabled for this account so two-factor protection cannot be bypassed."
     },
     "sessions": {
       "title": "Active Sessions",

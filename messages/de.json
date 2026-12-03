@@ -564,7 +564,13 @@
       },
       "errors": {
         "loginFailed": "Anmeldung fehlgeschlagen",
-        "unexpected": "Unerwarteter Fehler"
+        "unexpected": "Unerwarteter Fehler",
+        "twoFactorOAuthNotSupported": "Für dieses Konto ist die Zwei-Faktor-Authentifizierung aktiviert, daher ist die Anmeldung über Discord oder Google deaktiviert. Bitte melde Dich stattdessen mit E-Mail und Passwort an (oder nutze \"Passwort vergessen?\", falls Du noch keines festgelegt hast).",
+        "oauthEmailNotVerified": "Deine E-Mail-Adresse muss bei Discord oder Google bestätigt sein, bevor Du Dich anmelden kannst.",
+        "oauthAccountNotLinked": "Dieses Social-Konto konnte nicht mit einem bestehenden Konto verknüpft werden. Stelle sicher, dass Deine E-Mail-Adresse bei beiden Konten bestätigt ist, oder melde Dich mit Deiner bisherigen Methode an.",
+        "oauthEmailNotFound": "Dein OAuth-Anbieter hat keine E-Mail-Adresse übermittelt. Bitte stelle sicher, dass Dein Konto eine bestätigte E-Mail-Adresse hat, und versuche es erneut.",
+        "oauthCancelled": "Die Anmeldung über Deinen Social-Anbieter wurde abgebrochen.",
+        "oauthFailed": "Die Social-Anmeldung ist fehlgeschlagen. Bitte versuche es erneut oder melde Dich mit E-Mail und Passwort an."
       },
       "twoFactor": {
         "title": "Zwei-Faktor-Authentifizierung",
@@ -876,7 +882,9 @@
       "passwordPlaceholder": "Dein aktuelles Passwort",
       "passwordStepDescription": "Bestätige dein Passwort, um die Einrichtung der Zwei-Faktor-Authentifizierung zu starten.",
       "continueButton": "Weiter",
-      "oauthBlockedMessage": "Du bist über {provider} angemeldet. Die Zwei-Faktor-Authentifizierung ist nur für E-Mail/Passwort-Konten verfügbar – melde dich mit E-Mail und Passwort an, um sie zu verwalten."
+      "oauthBlockedMessage": "Du bist über {provider} angemeldet. Die Zwei-Faktor-Authentifizierung ist nur für die Anmeldung mit E-Mail und Passwort verfügbar – bei aktivierter 2FA wird die Anmeldung über Discord und Google deaktiviert. Melde Dich mit E-Mail und Passwort an, um sie zu verwalten.",
+      "oauthDisabledNotice": "Die Anmeldung über Discord und Google ist deaktiviert, solange 2FA aktiv ist. Melde Dich mit E-Mail oder Benutzername, Passwort und Authenticator-App an.",
+      "oauthDisabledSetupNotice": "Solange 2FA aktiviert ist, wird die Anmeldung über Discord und Google für dieses Konto deaktiviert, damit der Zwei-Faktor-Schutz nicht umgangen werden kann."
     },
     "sessions": {
       "title": "Aktive Sitzungen",
