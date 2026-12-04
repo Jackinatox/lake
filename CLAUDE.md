@@ -37,6 +37,9 @@ markdown files under `docs/`, NOT in this file. How to use it:
   filter set and its URL params, the links from a log row into the admin gameserver list,
   and the `serverId` filter on that list. Read when writing logs, touching the log viewer,
   `getLogs`, or the gameserver admin filters.
+- `admin-emails.md` — The `/admin/emails` log of every `Email` row (status, category, retries,
+  errors, mailer response, preview): URL params, the clickable status/category chart, how emails are
+  matched to a user without a `userId` column. Read when touching it or the `Email` table.
 - `admin-gameserver-panel.md` — The `/admin/gameservers` panel: the summary tiles, the
   "needs attention" chips, the distribution card, the dense server rows and every
   URL param. Read when touching the gameserver admin screen, its filters, or the

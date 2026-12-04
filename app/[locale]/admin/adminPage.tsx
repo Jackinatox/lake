@@ -11,6 +11,7 @@ import {
     Gamepad2Icon,
     History,
     KeyRound,
+    Mail,
     MessagesSquare,
     MonitorX,
     RefreshCw,
@@ -113,6 +114,12 @@ const sections: AdminSection[] = [
                 description: 'Application & worker logs',
                 link: '/admin/logs',
                 Icon: FileText,
+            },
+            {
+                name: 'Emails',
+                description: 'Sent mail, failures & retries',
+                link: '/admin/emails',
+                Icon: Mail,
             },
             {
                 name: 'Job Status',
