@@ -10,7 +10,12 @@ import { Check, Loader2, Monitor, Wifi } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import GameDashboard from './Console/gameDashboard';
-import { on as onServerEvent } from './serverEvents';
+import {
+    clearPendingReinstall,
+    getPendingReinstallStartedAt,
+    hasPendingReinstall,
+    on as onServerEvent,
+} from './serverEvents';
 import { GameServerType } from '@/app/client/generated/enums';
 import { EggFeature } from '@/app/client/generated/browser';
 import { GameConfig } from '@/models/config';
@@ -41,6 +46,9 @@ export interface ServerLoaderProps {
 
 const POLL_INTERVAL_MS = 2000;
 const FETCH_TIMEOUT_MS = 10000;
+// How long to keep polling for Pterodactyl to report is_installing=true after a queued
+// reinstall/game change before treating it as already completed and refreshing once.
+const PENDING_REINSTALL_START_GRACE_MS = 20000;
 
 export default function ServerLoader({
     ptServerId,
@@ -52,17 +60,32 @@ export default function ServerLoader({
 }: ServerLoaderProps) {
     const [server, setServer] = useState<GameServer | null>(null);
     const [isInstalling, setIsInstalling] = useState(false);
+    const [isPendingReinstall, setIsPendingReinstall] = useState(() =>
+        hasPendingReinstall(ptServerId),
+    );
     const [isRestoring, setIsRestoring] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const t = useTranslations();
     const router = useRouter();
+    // Always holds the newest SSR initialServer props so an in-flight pre-refresh fetch
+    // cannot overwrite updated fields delivered by router.refresh().
+    const initialServerRef = useRef(initialServer);
+    const isMountedRef = useRef(true);
     // The in-flight request, shared by every caller so the poller and the event listeners
     // never stack parallel requests while the panel is slow or down.
     const inFlightRef = useRef<Promise<void> | null>(null);
-    // Tracks the server ID currently known to be installing so install-completion side effects
-    // (PT env refetch + SSR refresh) fire once per completed install and never loop.
-    const installingServerIdRef = useRef<string | null>(null);
+    // Tracks whether Pterodactyl has actually been observed reporting is_installing=true for
+    // the current server, distinguishing "waiting for queued install to start" from an
+    // active install completing (true -> false).
+    const observedInstallingRef = useRef(false);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+        };
+    }, []);
 
     const doFetchServerData = useCallback(async () => {
         try {
@@ -77,6 +100,7 @@ export default function ServerLoader({
             });
 
             if (!response.ok) {
+                if (!isMountedRef.current) return;
                 if (response.status === 403 || response.status === 404) {
                     setError(t('gameserver.serverNotFoundAccess'));
                 } else {
@@ -86,45 +110,63 @@ export default function ServerLoader({
             }
 
             const data = await response.json();
+            if (!isMountedRef.current) return;
+
             const serverData = data.attributes;
+            const latestInitialServer = initialServerRef.current;
 
-            console.log(serverData);
-
-            // Merge with initial server data
+            // Merge with latest SSR server data
             const updatedServer: GameServer = {
                 ...serverData,
-                egg_id: initialServer.egg_id,
-                gameSlug: initialServer.gameSlug,
-                gameConfig: initialServer.gameConfig,
-                type: initialServer.type,
-                expires: initialServer.expires,
-                defaultStartCommand: initialServer.defaultStartCommand,
-                startupCommand: initialServer.startupCommand,
+                egg_id: latestInitialServer.egg_id,
+                gameSlug: latestInitialServer.gameSlug,
+                gameConfig: latestInitialServer.gameConfig,
+                type: latestInitialServer.type,
+                expires: latestInitialServer.expires,
+                defaultStartCommand: latestInitialServer.defaultStartCommand,
+                startupCommand: latestInitialServer.startupCommand,
             };
 
+            const nextIsInstalling = !!serverData.is_installing;
             setServer(updatedServer);
-            setIsInstalling(!!serverData.is_installing);
+            setIsInstalling(nextIsInstalling);
             setIsRestoring(serverData.status === 'restoring_backup');
             setError(null);
+
+            if (nextIsInstalling) {
+                if (!observedInstallingRef.current) {
+                    invalidatePTEnv(ptServerId);
+                    observedInstallingRef.current = true;
+                }
+                clearPendingReinstall(ptServerId);
+                setIsPendingReinstall(false);
+            } else if (observedInstallingRef.current) {
+                observedInstallingRef.current = false;
+                clearPendingReinstall(ptServerId);
+                setIsPendingReinstall(false);
+                void refetchPTEnv(ptServerId, ptApiKey);
+                router.refresh();
+            } else {
+                const pendingStartedAt = getPendingReinstallStartedAt(ptServerId);
+                if (pendingStartedAt === null) {
+                    setIsPendingReinstall(false);
+                } else if (Date.now() - pendingStartedAt >= PENDING_REINSTALL_START_GRACE_MS) {
+                    clearPendingReinstall(ptServerId);
+                    setIsPendingReinstall(false);
+                    void refetchPTEnv(ptServerId, ptApiKey);
+                    router.refresh();
+                }
+            }
         } catch (err) {
+            if (!isMountedRef.current) return;
             console.error('Error fetching server data:', err);
             setError(t('gameserver.errorLoading'));
         } finally {
-            setLoading(false);
+            if (isMountedRef.current) {
+                setLoading(false);
+            }
         }
-    }, [
-        baseUrl,
-        initialServer.defaultStartCommand,
-        initialServer.egg_id,
-        initialServer.expires,
-        initialServer.gameConfig,
-        initialServer.gameSlug,
-        initialServer.type,
-        initialServer.startupCommand,
-        ptApiKey,
-        ptServerId,
-        t,
-    ]);
+    }, [baseUrl, ptApiKey, ptServerId, router, t]);
 
     const fetchServerData = useCallback(() => {
         if (!inFlightRef.current) {
@@ -139,9 +181,10 @@ export default function ServerLoader({
         fetchServerData();
     }, [fetchServerData]);
 
-    // Sync refreshed SSR initialServer fields into client state immediately when router.refresh()
-    // delivers updated gameConfig / egg_id / startupCommand props.
+    // Sync refreshed SSR initialServer fields into ref and client state immediately when
+    // router.refresh() delivers updated gameConfig / egg_id / startupCommand props.
     useEffect(() => {
+        initialServerRef.current = initialServer;
         setServer((prev) =>
             prev
                 ? {
@@ -156,35 +199,7 @@ export default function ServerLoader({
                   }
                 : prev,
         );
-    }, [
-        initialServer.defaultStartCommand,
-        initialServer.egg_id,
-        initialServer.expires,
-        initialServer.gameConfig,
-        initialServer.gameSlug,
-        initialServer.startupCommand,
-        initialServer.type,
-    ]);
-
-    // Invalidate cached Pterodactyl env vars when installation starts, and refetch both
-    // env vars and SSR server props once when installation transitions from true -> false.
-    useEffect(() => {
-        if (isInstalling) {
-            if (installingServerIdRef.current !== ptServerId) {
-                invalidatePTEnv(ptServerId);
-                installingServerIdRef.current = ptServerId;
-            }
-            return;
-        }
-
-        if (installingServerIdRef.current === ptServerId) {
-            installingServerIdRef.current = null;
-            void refetchPTEnv(ptServerId, ptApiKey);
-            router.refresh();
-        } else {
-            installingServerIdRef.current = null;
-        }
-    }, [isInstalling, ptApiKey, ptServerId, router]);
+    }, [initialServer]);
 
     // Listen for manual restore/reinstall start/stop events from other components
     useEffect(() => {
@@ -204,16 +219,18 @@ export default function ServerLoader({
 
         const offReinstallStart = onServerEvent('reinstall_started', (p) => {
             if (p?.serverId === ptServerId) {
-                // reinstall is treated the same as a fresh install
+                // Keep polling until Pterodactyl reports is_installing=true (or the grace window
+                // expires) so an early poll cannot treat a not-yet-started install as finished.
                 invalidatePTEnv(ptServerId);
-                installingServerIdRef.current = ptServerId;
-                setIsInstalling(true);
+                observedInstallingRef.current = false;
+                setIsPendingReinstall(true);
                 setLoading(false);
             }
         });
 
         const offReinstallStop = onServerEvent('reinstall_stopped', (p) => {
             if (p?.serverId === ptServerId) {
+                setIsPendingReinstall(false);
                 // re-fetch immediately to pick up final state
                 fetchServerData();
             }
@@ -227,10 +244,11 @@ export default function ServerLoader({
         };
     }, [fetchServerData, ptServerId]);
 
-    // Refresh while installing or restoring: the next request is only scheduled once the
-    // previous one has finished (or failed), so a slow panel never gets parallel requests.
+    // Refresh while installing, waiting for a queued reinstall to start, or restoring: the next
+    // request is only scheduled once the previous one has finished (or failed), so a slow panel
+    // never gets parallel requests.
     useEffect(() => {
-        if (!isInstalling && !isRestoring) return;
+        if (!isInstalling && !isPendingReinstall && !isRestoring) return;
 
         let stopped = false;
         let timeoutId: ReturnType<typeof setTimeout> | undefined;
@@ -245,7 +263,7 @@ export default function ServerLoader({
             stopped = true;
             clearTimeout(timeoutId);
         };
-    }, [fetchServerData, isInstalling, isRestoring]);
+    }, [fetchServerData, isInstalling, isPendingReinstall, isRestoring]);
 
     if (error) {
         return (
@@ -260,7 +278,7 @@ export default function ServerLoader({
         );
     }
 
-    if (isInstalling && server) {
+    if ((isInstalling || isPendingReinstall) && server) {
         return (
             <div className="min-h-[60vh] pt-[20vh]">
                 <Card className="w-full max-w-md mx-auto">

@@ -251,7 +251,9 @@ export function usePTEnv(key: string, server: string, apiKey: string) {
             }
 
             const store = getStore(server);
-            const requestVersion = store.requestVersion;
+            const invalidationVersion = store.invalidationVersion;
+            const requestVersionBeforePut = store.requestVersion;
+            const hadInFlightBeforePut = store.inFlight !== null;
             const url = `${ptUrl}/api/client/servers/${server}/startup/variable`;
 
             const res = await fetch(url, {
@@ -268,8 +270,17 @@ export function usePTEnv(key: string, server: string, apiKey: string) {
                 throw new Error(`Update failed: ${res.status} ${res.statusText} - ${errorText}`);
             }
 
-            // Update local store unless a newer invalidation/refetch superseded this write
-            if (store.requestVersion === requestVersion) {
+            const invalidatedDuringPut = store.invalidationVersion !== invalidationVersion;
+            const fetchOverlappedPut =
+                hadInFlightBeforePut ||
+                store.inFlight !== null ||
+                store.requestVersion !== requestVersionBeforePut;
+
+            if (invalidatedDuringPut || fetchOverlappedPut) {
+                // An invalidation or GET fetch overlapped with this PUT, so the cache may be
+                // stale or receive pre-PUT data; trigger a fresh fetch to converge.
+                void refetchPTEnv(server, apiKey);
+            } else {
                 store.vars = { ...(store.vars ?? {}), [key]: value };
                 notify(server);
             }
