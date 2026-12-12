@@ -227,11 +227,6 @@ export const MinecraftConfigComponent = forwardRef(function MinecraftConfig(
     const selectedFlavorDescription = selectedFlavor
         ? getFlavorDescription(selectedFlavor.name)
         : null;
-    const selectedFlavorLabel = selectedFlavor
-        ? selectedFlavor.egg_id === eggId
-            ? `${selectedFlavor.name} ${t('minecraft.flavor.current')}`
-            : selectedFlavor.name
-        : undefined;
 
     const flavorSettings = (
         <>
@@ -242,7 +237,7 @@ export const MinecraftConfigComponent = forwardRef(function MinecraftConfig(
                 description={t('minecraft.flavor.description')}
                 footer={
                     selectedFlavor && selectedFlavorDescription ? (
-                        <p className="text-xs text-muted-foreground">
+                        <p id="flavor-description" className="text-xs text-muted-foreground">
                             <span className="font-medium text-foreground">
                                 {selectedFlavor.name}:
                             </span>{' '}
@@ -252,13 +247,21 @@ export const MinecraftConfigComponent = forwardRef(function MinecraftConfig(
                 }
             >
                 <Select
-                    value={selectedEggId?.toString() ?? ''}
+                    value={selectedFlavor ? selectedFlavor.egg_id.toString() : ''}
                     onValueChange={(value) => setSelectedFlavorId(Number(value))}
                     disabled={flavors.length === 0}
                 >
-                    <SelectTrigger id="flavor" className="w-40 md:w-48">
+                    <SelectTrigger
+                        id="flavor"
+                        className="w-40 md:w-48"
+                        aria-describedby={
+                            selectedFlavor && selectedFlavorDescription
+                                ? 'flavor-description'
+                                : undefined
+                        }
+                    >
                         <SelectValue placeholder={t('minecraft.flavor.placeholder')}>
-                            {selectedFlavorLabel}
+                            {selectedFlavor?.name}
                         </SelectValue>
                     </SelectTrigger>
                     <SelectContent align="end" className="w-[min(calc(100vw-2rem),22rem)]">
