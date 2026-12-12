@@ -386,7 +386,35 @@
         "range": "Muss zwischen {min} und {max} liegen"
       },
       "minecraft": {
+        "serverSoftwareTab": "Server-Software",
         "modpackTab": "Modpack (Beta)",
+        "flavor": {
+          "label": "Server-Software (Flavor)",
+          "description": "Wähle Deine Server-Software (Paper, Vanilla, Fabric usw.)",
+          "placeholder": "Flavor auswählen",
+          "current": "(aktuell)"
+        },
+        "flavors": {
+          "vanilla": "Originales Minecraft ohne Mods oder Plugins",
+          "paper": "Empfohlen für Plugins & beste Performance",
+          "purpur": "Paper-basiert mit zusätzlichen Konfigurationsoptionen & Plugins",
+          "spigot": "Klassischer Plugin-Server",
+          "bukkit": "Klassischer Plugin-Server (Basis von Spigot)",
+          "fabric": "Ideal für leichte, moderne Mods & Performance-Mods",
+          "forge": "Ideal für klassische & große Modpacks",
+          "neoforge": "Moderner Nachfolger von Forge für aktuelle Modpacks",
+          "quilt": "Fabric-kompatible Alternative für leichte Mods",
+          "sponge": "Spezielle Plattform für Sponge-Plugins & Mods",
+          "bungeecord": "Proxy zum Verbinden mehrerer Minecraft-Server",
+          "velocity": "Moderner, schneller Proxy für Server-Netzwerke",
+          "waterfall": "Paper-basierter Proxy (Nachfolger von BungeeCord)",
+          "folia": "Experimenteller Paper-Fork mit Multithreading für sehr große Server"
+        },
+        "version": {
+          "label": "Spielversion",
+          "description": "Wähle die gewünschte Minecraft-Version",
+          "placeholder": "Version auswählen"
+        },
         "modpackBeta": {
           "title": "Modpack-Unterstützung befindet sich in der Beta-Phase",
           "description": "Die Installation eines Modpacks ist noch ein experimentelles Feature. Manche Modpacks lassen sich möglicherweise nicht korrekt installieren oder verhalten sich unerwartet. Bitte melde uns auftretende Probleme."
