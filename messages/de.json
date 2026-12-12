@@ -1631,6 +1631,15 @@
       "willExtendTo": "Neues Ablaufdatum: {date}",
       "button": "Kostenlos verlängern",
       "extending": "Verlängere...",
+      "cooldownButton": "Verfügbar in {time}",
+      "cooldownHint": "{hours, plural, one {Du kannst Deinen Server nur einmal pro Stunde verlängern.} other {Du kannst Deinen Server nur einmal alle # Stunden verlängern.}} Nächste Verlängerung möglich in {time}.",
+      "cooldownTime": {
+        "hoursMinutes": "{hours} Std. {minutes} Min.",
+        "hoursOnly": "{hours} Std.",
+        "minutesSeconds": "{minutes} Min. {seconds} Sek.",
+        "minutesOnly": "{minutes} Min.",
+        "secondsOnly": "{seconds} Sek."
+      },
       "success": {
         "title": "Server verlängert!",
         "description": "Dein kostenloser Server wurde erfolgreich verlängert."
