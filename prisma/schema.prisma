@@ -338,6 +338,10 @@ enum TicketCategory {
   SUSPENSION // appeals against a suspended gameserver
 }
 
+// TODO(legacy-support-tickets): The legacy support UI, API, actions, and email templates have been
+// removed. Remove `TicketStatus`, `SupportTicket`, and `User.SupportTicket` below, then run:
+//   bunx prisma migrate dev --name remove_legacy_support_tickets
+//   bunx prisma generate
 enum TicketStatus {
   OPEN
   CLOSED
@@ -345,6 +349,7 @@ enum TicketStatus {
   RESOLVED
 }
 
+// TODO(legacy-support-tickets): Unused — drop with `TicketStatus` and `User.SupportTicket` via Prisma migration.
 model SupportTicket {
   id       Int            @id @default(autoincrement())
   ticketId String         @unique @default(cuid())
@@ -362,8 +367,7 @@ model SupportTicket {
   @@index([ticketId])
 }
 
-// Conversation-based ticket system. It coexists with the legacy `SupportTicket` until the links
-// are switched over and reuses `TicketCategory`; see docs/support-tickets.md.
+// Conversation-based ticket system (reuses `TicketCategory`); see docs/support-tickets.md.
 enum TicketState {
   OPEN // waiting for a staff reply
   WAITING_FOR_CUSTOMER
@@ -532,7 +536,7 @@ model User {
   sessions        Session[]
   accounts        Account[]
   GameServerOrder GameServerOrder[]
-  SupportTicket   SupportTicket[]
+  SupportTicket   SupportTicket[] // TODO(legacy-support-tickets): Remove relation when dropping `SupportTicket` table.
   Feedback        Feedback[]
   GameServer      GameServer[]
   logs            Log[]
