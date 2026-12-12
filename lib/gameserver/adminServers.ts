@@ -1,4 +1,5 @@
 import type { Prisma } from '@/app/client/generated/browser';
+import type { GameServerStatus } from '@/app/client/generated/enums';
 import { suspendedServerWhere } from './suspension';
 import { formatEuro } from '@/lib/GlobalFunctions/formatEuro';
 
@@ -30,9 +31,39 @@ export function notDeletedWhere(): Prisma.GameServerWhereInput {
 }
 
 /**
- * Suspension is a scope of its own, not one of the attention states: an admin almost always
+ * The status filter is a set of checkboxes in two groups. "Active" is every server that is (or is
+ * meant to be) running, "Not active" the ones that ran out. Together they cover every status.
+ */
+export const STATUS_GROUPS: { label: string; statuses: GameServerStatus[] }[] = [
+    { label: 'Active', statuses: ['CREATED', 'CREATION_FAILED', 'ACTIVE'] },
+    { label: 'Not active', statuses: ['EXPIRED', 'DELETED'] },
+];
+
+const ALL_STATUSES: GameServerStatus[] = STATUS_GROUPS.flatMap((group) => group.statuses);
+
+/**
+ * Parses the `status` param: a comma-separated list of statuses. `ANY` (legacy, "incl. deleted")
+ * means every status. Unknown entries are dropped; an empty result means "no status filter".
+ */
+export function parseStatusParam(value: string | undefined): GameServerStatus[] {
+    if (!value) return [];
+    if (value === 'ANY') return [...ALL_STATUSES];
+    const picked = new Set(value.split(','));
+    // Kept in the canonical order, so the same set always gives the same URL
+    return ALL_STATUSES.filter((status) => picked.has(status));
+}
+
+/** Inverse of `parseStatusParam`; `undefined` (= drop the param) for an empty set. */
+export function statusParam(statuses: GameServerStatus[]): string | undefined {
+    const picked = new Set(statuses);
+    const list = ALL_STATUSES.filter((status) => picked.has(status));
+    return list.length ? list.join(',') : undefined;
+}
+
+/**
+ * Quarantine is a scope of its own, not one of the attention states: an admin almost always
  * wants the servers that are *not* quarantined, so that is the default and it applies before
- * anything else. The KPI tile keeps counting suspended servers regardless, which is how you
+ * anything else. The KPI tile keeps counting quarantined servers regardless, which is how you
  * notice there is something to switch to.
  */
 export type SuspensionFilter = 'active' | 'suspended' | 'all';
@@ -40,9 +71,9 @@ export type SuspensionFilter = 'active' | 'suspended' | 'all';
 export const SUSPENSION_FILTER_KEYS: SuspensionFilter[] = ['active', 'suspended', 'all'];
 
 export const SUSPENSION_FILTER_META: Record<SuspensionFilter, { label: string; hint: string }> = {
-    active: { label: 'Active', hint: 'Hide quarantined servers (default)' },
-    suspended: { label: 'Suspended', hint: 'Only servers under an active suspension' },
-    all: { label: 'Both', hint: 'Suspended and unsuspended together' },
+    active: { label: 'Normal', hint: 'Hide quarantined servers (default)' },
+    suspended: { label: 'Quarantined', hint: 'Only servers in quarantine' },
+    all: { label: 'Both', hint: 'Quarantined and normal servers together' },
 };
 
 export const DEFAULT_SUSPENSION_FILTER: SuspensionFilter = 'active';
