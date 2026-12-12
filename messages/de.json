@@ -1596,7 +1596,7 @@
         "variablesHint": {
           "label": "Wie Variablen funktionieren",
           "title": "Variablen im Startbefehl",
-          "description": "Abschnitte in der Form '{{VARIABLE}}' sind Variablen. Sie werden kurz vor dem Serverstart durch die echten Werte ersetzt (z. B. Arbeitsspeicher oder die Server-Jar), sodass der Befehl portabel bleibt, statt diese Werte fest einzutragen. Lass die Variabeln so, Du kannst nicht mehr RAM bekommen wenn Du es dort änderst :)",
+          "description": "Abschnitte in der Form '{{VARIABLE}}' sind Variablen. Sie werden kurz vor dem Serverstart durch die echten Werte ersetzt (z. B. Arbeitsspeicher oder die Server-Jar), sodass der Befehl portabel bleibt, statt diese Werte fest einzutragen. Lass die Variablen so, Du kannst nicht mehr RAM bekommen, wenn Du es dort änderst :)",
           "filledLabel": "Löst aktuell auf zu"
         }
       }
