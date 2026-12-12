@@ -114,16 +114,17 @@ function UpgradeGameServer({
 
     if (step === 'pay' && clientSecret && sessionId) {
         return (
-            <div className="md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
+            <div className="-my-2 md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
                 {/* Sticky top bar */}
-                <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b py-3">
-                    <div className="w-full px-4 max-w-7xl mx-auto">
-                        <div className="flex items-center gap-3">
+                <div className="sticky top-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-3 md:px-8">
+                    <div className="w-full max-w-7xl mx-auto">
+                        <div className="flex items-center gap-2 sm:gap-3">
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="shrink-0"
+                                className="shrink-0 -ml-2.5"
                                 onClick={handleBackToConfigure}
+                                aria-label={t('backToConfig')}
                             >
                                 <ArrowLeft className="h-4 w-4" />
                             </Button>
@@ -147,7 +148,7 @@ function UpgradeGameServer({
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 w-full pt-4 pb-8 max-w-2xl mx-auto px-4">
+                <div className="flex-1 w-full pt-2 md:pt-6 pb-8 max-w-2xl mx-auto md:px-4">
                     <CustomServerPaymentElements
                         clientSecret={clientSecret}
                         sessionId={sessionId}
@@ -155,7 +156,7 @@ function UpgradeGameServer({
                 </div>
 
                 {/* Sticky bottom bar */}
-                <div className="sticky bottom-0 z-10 bg-background/95 backdrop-blur-md border-t p-4">
+                <div className="sticky bottom-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md border-t px-3 py-3 md:px-8 md:py-4">
                     <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-4">
                         <Button variant="outline" onClick={handleBackToConfigure}>
                             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -175,13 +176,18 @@ function UpgradeGameServer({
     }
 
     return (
-        <div className="md:-my-4 flex flex-col min-h-[calc(100dvh-4rem)]">
+        <div className="-my-2 md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
             {step === 'configure' && (
                 <>
-                    <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b py-2">
-                        <div className="w-full px-1 max-w-7xl mx-auto">
-                            <div className="flex items-center gap-3">
-                                <Button variant="ghost" size="icon" asChild className="shrink-0">
+                    <div className="sticky top-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-2 md:px-8">
+                        <div className="w-full max-w-7xl mx-auto">
+                            <div className="flex items-center gap-2 sm:gap-3">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    asChild
+                                    className="shrink-0 -ml-2.5"
+                                >
                                     <Link href={`/gameserver/${serverId}`}>
                                         <ArrowLeft className="h-4 w-4" />
                                     </Link>

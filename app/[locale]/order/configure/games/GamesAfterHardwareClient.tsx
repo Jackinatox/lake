@@ -75,13 +75,13 @@ export default function GamesAfterHardwareClient({
     const hwParamsStr = hwParams.toString();
 
     return (
-        <div className="md:-my-4">
+        <div className="-my-2 md:-my-4">
             {/* Header */}
-            <div className="sticky top-16 z-10 bg-background/80 backdrop-blur-md border-b py-2">
-                <div className="w-full px-1 max-w-7xl mx-auto">
-                    <div className="flex items-center gap-3">
-                        <Button variant="ghost" size="icon" asChild className="shrink-0">
-                            <Link href={`/order/configure?${hwParamsStr}`}>
+            <div className="sticky top-16 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-2 md:px-8">
+                <div className="w-full max-w-7xl mx-auto">
+                    <div className="flex items-center gap-2 sm:gap-3">
+                        <Button variant="ghost" size="icon" asChild className="shrink-0 -ml-2.5">
+                            <Link href={`/order/configure?${hwParamsStr}`} aria-label={t('back')}>
                                 <ArrowLeft className="h-4 w-4" />
                             </Link>
                         </Button>

@@ -22,6 +22,7 @@ const getCheckoutOrder = cache(async (userId: string, orderId: string) => {
             cpuPercent: true,
             diskMB: true,
             backupCount: true,
+            resourceTierId: true,
             gameConfig: true,
             expiresAt: true,
             createdAt: true,
@@ -120,6 +121,19 @@ export default async function OrderCheckoutPage({
         if (matchingPackage) {
             backHref = `/order/${order.creationGameData.slug}/package/${matchingPackage.id}?days=${durationDays}&orderId=${orderId}`;
         }
+    } else if (order.type === 'CONFIGURED' && order.resourceTierId != null) {
+        const cpuCores = order.cpuPercent / 100;
+        const ramGb = order.ramMB / 1024;
+        const params = new URLSearchParams({
+            pf: String(order.creationLocationId),
+            cpu: String(cpuCores),
+            ram: String(ramGb),
+            days: String(durationDays),
+            tier: String(order.resourceTierId),
+            mode: 'configured',
+            orderId,
+        });
+        backHref = `/order/${order.creationGameData.slug}/setup?${params.toString()}`;
     } else if (order.type === 'NEW') {
         const cpuCores = order.cpuPercent / 100;
         const ramGb = order.ramMB / 1024;
@@ -127,13 +141,13 @@ export default async function OrderCheckoutPage({
     }
 
     return (
-        <div className="md:-my-4 flex flex-col min-h-[calc(100dvh-4rem)]">
+        <div className="-my-2 md:-my-4 flex flex-col min-h-[calc(100dvh-4rem)]">
             {/* Sticky top bar */}
-            <div className="sticky top-16 z-10 bg-background/80 backdrop-blur-md border-b py-3">
-                <div className="w-full px-4 max-w-7xl mx-auto">
-                    <div className="flex items-center gap-3">
-                        <Button variant="ghost" size="icon" className="shrink-0" asChild>
-                            <Link href={backHref}>
+            <div className="sticky top-16 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-3 md:px-8">
+                <div className="w-full max-w-7xl mx-auto">
+                    <div className="flex items-center gap-2 sm:gap-3">
+                        <Button variant="ghost" size="icon" className="shrink-0 -ml-2.5" asChild>
+                            <Link href={backHref} aria-label="Back">
                                 <ArrowLeft className="h-4 w-4" />
                             </Link>
                         </Button>
@@ -166,7 +180,7 @@ export default async function OrderCheckoutPage({
             </div>
 
             {/* Sticky bottom bar */}
-            <div className="sticky bottom-0 z-10 bg-background/95 backdrop-blur-md border-t p-4">
+            <div className="sticky bottom-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md border-t px-3 py-3 md:px-8 md:py-4">
                 <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-4">
                     <Button variant="outline" asChild>
                         <Link href={backHref}>
