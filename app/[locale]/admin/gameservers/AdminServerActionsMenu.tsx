@@ -179,11 +179,11 @@ export function AdminServerActionsMenu({
                         <>
                             <DropdownMenuItem onClick={() => setDialog('extend')}>
                                 <CalendarClock className="mr-2 h-4 w-4" />
-                                Extend Suspension
+                                Extend Quarantine
                             </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => setDialog('lift')}>
                                 <ShieldCheck className="mr-2 h-4 w-4" />
-                                Unsuspend Server
+                                Lift Quarantine
                             </DropdownMenuItem>
                         </>
                     ) : (
@@ -192,7 +192,7 @@ export function AdminServerActionsMenu({
                             onClick={() => setDialog('suspend')}
                         >
                             <ShieldAlert className="mr-2 h-4 w-4" />
-                            Suspend Server
+                            Quarantine Server
                         </DropdownMenuItem>
                     )}
                     <DropdownMenuSeparator />

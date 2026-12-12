@@ -169,53 +169,6 @@
     "cpu": "Explanation of the CPU",
     "ram": "Explanation of the RAM"
   },
-  "getHelp": {
-    "title1": "We don't have a FAQ yet, but you can ",
-    "title2": "contact us",
-    "title3": "for help",
-    "contactUsTitle": "Contact Us",
-    "contactIntro": "Pick the category that fits best so we can get the right person on it.",
-    "writeDirectly": "Write to us directly",
-    "answerToEmail": "We will still reply to the email from your account, it's easier :)",
-    "yourProblem": "Your Problem",
-    "submit": "Submit",
-    "submitting": "Sending...",
-    "describeProblemPlaceholder": "Describe your problem here...",
-    "yourProblemTitle": "Your Problem",
-    "writeEmail": "Write us an email",
-    "writeEmailTo": "Write an email to",
-    "weWillAnswer": "and we will answer as quickly as possible",
-    "ticketCreated": "Support ticket #{id} created",
-    "ticketCreatedDescription": "Thanks! We'll get back to you via email soon.",
-    "ticketCreationFailed": "Support ticket could not be created",
-    "ticketCreationFailedDescription": "Please try again or drop us an email instead.",
-    "loginRequiredTitle": "<strong>Sign in</strong> to contact support",
-    "loginRequiredDescription": "Log in so we can tie your ticket to your account and follow up by email.",
-    "messageRequired": "Add a short description so we can help.",
-    "messageTooLong": "The message is a bit long. Shorten it and try again.",
-    "messageLabel": "Tell us the details",
-    "messageHelper": "We normally respond within 24 hours.",
-    "messageLength": "{current}/{max} characters",
-    "categoryLabel": "Category",
-    "categoryPlaceholder": "Choose a category",
-    "categoryHelper": "This helps us route your ticket to the right teammate.",
-    "subjectLabel": "Subject",
-    "subjectPlaceholder": "Short summary (optional)",
-    "categories": {
-      "general": "General question",
-      "technical": "Technical issue",
-      "billing": "Billing & payments",
-      "account": "Account & access",
-      "suspension": "Server suspension"
-    },
-    "copyEmail": "Copy email",
-    "copyEmailSuccess": "Email copied to clipboard",
-    "copyEmailError": "Couldn't copy email",
-    "openMail": "Open email app",
-    "legacyTitle": "This contact form is being retired",
-    "legacyText": "We've moved to a new ticket system: you chat directly with our team, can follow every request and get an email whenever we reply. Please use it for new requests.",
-    "legacyLink": "Go to the new support"
-  },
   "status": {
     "PROVISIONING": {
       "title": "Server is being created",
@@ -2149,7 +2102,10 @@
       "yourTickets": "Your tickets",
       "loginHint": "<strong>Sign in</strong> to open a ticket and follow your conversations.",
       "emailTitle": "Prefer email?",
-      "emailText": "Tickets are the fastest way to reach us and keep everything in one place. If you'd still rather write an email, you can reach us at <email></email>."
+      "emailText": "Tickets are the fastest way to reach us and keep everything in one place. If you'd still rather write an email, you can reach us at <email></email>.",
+      "copyEmail": "Copy email",
+      "copyEmailSuccess": "Email copied to clipboard",
+      "copyEmailError": "Couldn't copy email"
     },
     "categories": {
       "GENERAL": {

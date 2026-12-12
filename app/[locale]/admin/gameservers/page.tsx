@@ -3,7 +3,7 @@ import NoAdmin from '@/components/admin/NoAdminMessage';
 import AdminBreadcrumb from '@/components/admin/AdminBreadcrumb';
 import prisma from '@/lib/prisma';
 import type { Prisma } from '@/app/client/generated/client';
-import { GameServerStatus, GameServerType } from '@/app/client/generated/enums';
+import { GameServerStatus, GameServerType, OrderStatus } from '@/app/client/generated/enums';
 import { headers } from 'next/headers';
 import { activeSuspensionInclude, suspendedServerWhere } from '@/lib/gameserver/suspension';
 import { getKeyValueString } from '@/lib/keyValue';
@@ -25,7 +25,9 @@ import {
     createdRangeWhere,
     errorWindowStart,
     notDeletedWhere,
+    parseStatusParam,
     renewalWhere,
+    statusParam,
 } from '@/lib/gameserver/adminServers';
 import { GameServerAdminRow } from '@/models/prisma';
 import { hasGameIcon } from '@/lib/gameIcons';
@@ -34,7 +36,14 @@ import ServerSummary from './ServerSummary';
 import ServerDistribution from './ServerDistribution';
 import ServerFilters from './ServerFilters';
 import ServerList from './ServerList';
-import type { ServerSlice, ServerStats, ServerFilterState, SortKey, SortState } from './types';
+import type {
+    ServerPayments,
+    ServerSlice,
+    ServerStats,
+    ServerFilterState,
+    SortKey,
+    SortState,
+} from './types';
 
 interface SearchParams {
     page?: string;
@@ -45,7 +54,8 @@ interface SearchParams {
     type?: GameServerType;
     locationId?: string;
     gameId?: string;
-    status?: GameServerStatus | 'ANY';
+    /** Comma-separated `GameServerStatus` list; `ANY` is the legacy "incl. deleted". */
+    status?: string;
     attention?: AttentionKey;
     renewal?: RenewalKey;
     created?: CreatedRangeKey;
@@ -58,11 +68,13 @@ interface SearchParams {
 
 const PAGE_SIZES = [25, 50, 100, 200];
 
+/** Orders whose money arrived, even if part or all of it was refunded later. */
+const PAID_ORDER_STATUSES: OrderStatus[] = ['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED'];
+
 const SORT_FIELDS: Record<SortKey, keyof Prisma.GameServerOrderByWithRelationInput> = {
     created: 'createdAt',
     expires: 'expires',
     name: 'name',
-    price: 'price',
     ram: 'ramMB',
     cpu: 'cpuPercent',
 };
@@ -106,11 +118,7 @@ async function Gameservers({ searchParams }: { searchParams: Promise<SearchParam
     const renewal = RENEWAL_KEYS.includes(params.renewal as RenewalKey)
         ? (params.renewal as RenewalKey)
         : undefined;
-    const status = isEnumValue(GameServerStatus, params.status)
-        ? params.status
-        : params.status === 'ANY'
-          ? 'ANY'
-          : undefined;
+    const statuses = parseStatusParam(params.status);
     const type = isEnumValue(GameServerType, params.type) ? params.type : undefined;
     // A hand-edited URL must not reach Prisma with NaN — that is a 500, not an empty result.
     const locationId = toId(params.locationId);
@@ -133,7 +141,8 @@ async function Gameservers({ searchParams }: { searchParams: Promise<SearchParam
         type,
         locationId: locationId !== undefined ? String(locationId) : undefined,
         gameId: gameId !== undefined ? String(gameId) : undefined,
-        status,
+        status: statusParam(statuses),
+        statuses,
         attention,
         renewal,
         created,
@@ -165,9 +174,9 @@ async function Gameservers({ searchParams }: { searchParams: Promise<SearchParam
     // search) must still find deleted rows — that is usually exactly why it is used. An
     // explicit non-deleted status keeps the scope too, so the Status facet stays meaningful.
     const pinpoint = Boolean(params.serverId || search);
-    const wantsDeleted = status === 'ANY' || status === 'DELETED';
-    if (!wantsDeleted && !pinpoint) parts.push({ key: 'scope', where: notDeletedWhere() });
-    if (status && status !== 'ANY') parts.push({ key: 'status', where: { status } });
+    // Any explicit status choice replaces the scope: the checkboxes say exactly what to show.
+    if (statuses.length === 0 && !pinpoint) parts.push({ key: 'scope', where: notDeletedWhere() });
+    if (statuses.length) parts.push({ key: 'status', where: { status: { in: statuses } } });
 
     if (search) {
         const numeric = /^\d+$/.test(search) ? parseInt(search) : undefined;
@@ -309,7 +318,7 @@ async function Gameservers({ searchParams }: { searchParams: Promise<SearchParam
     // ---- per-row error badges: closes the loop with /admin/logs ------------------------
     // Runs alongside the wing lookup, which goes to the worker and is capped at 2 s.
     const serverIds = servers.map((server) => server.id);
-    const [errorGroups, serverWings] = await Promise.all([
+    const [errorGroups, serverWings, paidOrders, refunds] = await Promise.all([
         serverIds.length
             ? prisma.log.groupBy({
                   by: ['gameServerId'],
@@ -323,7 +332,42 @@ async function Gameservers({ searchParams }: { searchParams: Promise<SearchParam
             : [],
         // Which wing each row runs on — only the worker can read the PT database
         fetchServerWings(servers.flatMap((server) => (server.ptAdminId ? [server.ptAdminId] : []))),
+        // What each server has brought in: every paid order (creation, extensions, upgrades),
+        // excluding FREE_SERVER orders which are created with status 'PAID' and price 0…
+        serverIds.length
+            ? prisma.gameServerOrder.groupBy({
+                  by: ['gameServerId'],
+                  where: {
+                      gameServerId: { in: serverIds },
+                      status: { in: PAID_ORDER_STATUSES },
+                      type: { not: 'FREE_SERVER' },
+                  },
+                  _sum: { price: true },
+                  _count: { _all: true },
+              })
+            : [],
+        // …minus what went back. Refunds hang off the order, so they cannot be grouped by server.
+        serverIds.length
+            ? prisma.refund.findMany({
+                  where: { status: 'SUCCEEDED', order: { gameServerId: { in: serverIds } } },
+                  select: { amount: true, order: { select: { gameServerId: true } } },
+              })
+            : [],
     ]);
+
+    const payments: Record<string, ServerPayments> = {};
+    for (const group of paidOrders) {
+        if (!group.gameServerId) continue;
+        payments[group.gameServerId] = {
+            count: group._count._all,
+            paidCents: group._sum.price ?? 0,
+            refundedCents: 0,
+        };
+    }
+    for (const refund of refunds) {
+        const entry = refund.order.gameServerId && payments[refund.order.gameServerId];
+        if (entry) entry.refundedCents += refund.amount;
+    }
 
     const errorCounts: Record<string, number> = {};
     for (const group of errorGroups) {
@@ -441,6 +485,7 @@ async function Gameservers({ searchParams }: { searchParams: Promise<SearchParam
                 servers={servers as GameServerAdminRow[]}
                 errorCounts={errorCounts}
                 serverWings={serverWings}
+                payments={payments}
                 totalCount={totalCount}
                 page={page}
                 limit={limit}

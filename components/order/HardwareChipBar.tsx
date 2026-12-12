@@ -13,7 +13,7 @@ interface HardwareChipBarProps {
     diskGB: number;
     backups: number;
     ports: number;
-    totalCents: number;
+    totalCents?: number;
     className?: string;
 }
 
@@ -67,7 +67,7 @@ export default function HardwareChipBar({
                 {t('daysSuffix')}
             </Chip>
 
-            {totalCents > 0 && (
+            {totalCents != null && totalCents > 0 && (
                 <>
                     <div className="w-px h-5 bg-border shrink-0 ml-auto" />
                     <Chip color="primary">
