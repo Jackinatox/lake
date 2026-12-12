@@ -48,32 +48,32 @@ const STATUS_CONFIG: Record<
 
 const LOG_LEVEL_STYLES: Record<
     LogLevel,
-    { accent: string; badge: string; row?: string; label: string }
+    { text: string; accent: string; row?: string; label: string }
 > = {
     [LogLevel.TRACE]: {
+        text: 'text-muted-foreground',
         accent: 'border-l-muted-foreground/30',
-        badge: 'border-border bg-muted/60 text-muted-foreground',
         label: 'TRACE',
     },
     [LogLevel.INFO]: {
+        text: 'text-sky-600 dark:text-sky-400',
         accent: 'border-l-sky-500/70',
-        badge: 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-400',
         label: 'INFO',
     },
     [LogLevel.WARN]: {
+        text: 'text-amber-600 dark:text-amber-400',
         accent: 'border-l-amber-500',
-        badge: 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400',
         label: 'WARN',
     },
     [LogLevel.ERROR]: {
+        text: 'text-red-600 dark:text-red-400',
         accent: 'border-l-red-500',
-        badge: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-400',
         row: 'bg-red-500/[0.03] dark:bg-red-500/[0.06]',
         label: 'ERROR',
     },
     [LogLevel.FATAL]: {
+        text: 'text-red-700 dark:text-red-300',
         accent: 'border-l-red-700 dark:border-l-red-500',
-        badge: 'border-red-600/40 bg-red-500/15 text-red-800 dark:text-red-300',
         row: 'bg-red-500/[0.06] dark:bg-red-500/10',
         label: 'FATAL',
     },
@@ -103,10 +103,6 @@ function LogEntryRow({ log }: { log: JobRunLog }) {
     const style = LOG_LEVEL_STYLES[log.level] ?? LOG_LEVEL_STYLES[LogLevel.TRACE];
 
     const hasDetails = log.details !== null && log.details !== undefined;
-    const hasMetadata = Boolean(log.gameServer || log.user || log.component);
-    const isLongMessage = log.message.includes('\n') || log.message.length > 90;
-    const isExpandable = hasDetails || hasMetadata || isLongMessage;
-
     const createdDate = new Date(log.createdAt);
     const serverHref = log.gameServer
         ? `/admin/gameservers?${new URLSearchParams({
@@ -115,11 +111,7 @@ function LogEntryRow({ log }: { log: JobRunLog }) {
           }).toString()}`
         : '';
 
-    const toggleExpanded = () => {
-        if (isExpandable) {
-            setExpanded((value) => !value);
-        }
-    };
+    const toggleExpanded = () => setExpanded((value) => !value);
 
     return (
         <div
@@ -130,35 +122,24 @@ function LogEntryRow({ log }: { log: JobRunLog }) {
             )}
         >
             <div
-                role={isExpandable ? 'button' : undefined}
-                tabIndex={isExpandable ? 0 : undefined}
-                aria-expanded={isExpandable ? expanded : undefined}
-                onClick={isExpandable ? toggleExpanded : undefined}
-                onKeyDown={
-                    isExpandable
-                        ? (e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault();
-                                  toggleExpanded();
-                              }
-                          }
-                        : undefined
-                }
-                className={cn(
-                    'flex min-h-8 items-center gap-2 px-2 py-1 text-xs transition-colors',
-                    isExpandable ? 'cursor-pointer hover:bg-muted/60' : 'hover:bg-muted/30',
-                )}
+                role="button"
+                tabIndex={0}
+                aria-expanded={expanded}
+                onClick={toggleExpanded}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleExpanded();
+                    }
+                }}
+                className="flex min-h-8 cursor-pointer items-center gap-2 px-2 py-1 text-xs transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
             >
-                {isExpandable ? (
-                    <ChevronRight
-                        className={cn(
-                            'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform',
-                            expanded && 'rotate-90',
-                        )}
-                    />
-                ) : (
-                    <span className="w-3.5 shrink-0" aria-hidden="true" />
-                )}
+                <ChevronRight
+                    className={cn(
+                        'h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform',
+                        expanded && 'rotate-90',
+                    )}
+                />
 
                 <time
                     dateTime={createdDate.toISOString()}
@@ -170,8 +151,8 @@ function LogEntryRow({ log }: { log: JobRunLog }) {
 
                 <span
                     className={cn(
-                        'inline-flex w-12 shrink-0 items-center justify-center rounded border px-1 py-0.5 font-mono text-[10px] font-semibold uppercase leading-none',
-                        style.badge,
+                        'w-10 shrink-0 font-mono text-[11px] font-semibold uppercase',
+                        style.text,
                     )}
                 >
                     {style.label}
@@ -181,37 +162,31 @@ function LogEntryRow({ log }: { log: JobRunLog }) {
                     {log.message}
                 </span>
 
-                <div className="hidden shrink-0 items-center gap-1 sm:flex">
-                    {log.gameServer && (
-                        <span
-                            title={`Server: ${log.gameServer.name} (${log.gameServer.id})`}
-                            className="inline-flex max-w-32 items-center gap-1 rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground"
-                        >
-                            <Server className="h-2.5 w-2.5 shrink-0" />
-                            <span className="truncate">{log.gameServer.name}</span>
-                        </span>
-                    )}
-                    {log.user && (
-                        <span
-                            title={`User: ${getUserDisplayName(log.user)} (${log.user.email})`}
-                            className="inline-flex max-w-28 items-center gap-1 rounded border border-border bg-muted/60 px-1.5 py-0.5 text-[10px] text-muted-foreground"
-                        >
-                            <User className="h-2.5 w-2.5 shrink-0" />
-                            <span className="truncate">{getUserDisplayName(log.user)}</span>
-                        </span>
-                    )}
-                    {hasDetails && (
-                        <span
-                            title="Contains JSON details"
-                            className="rounded border border-border bg-muted/40 px-1 py-0.5 font-mono text-[10px] leading-none text-muted-foreground"
-                        >
-                            {'{}'}
-                        </span>
-                    )}
-                </div>
+                {(log.gameServer || log.user) && (
+                    <div className="hidden shrink-0 items-center gap-2.5 text-[11px] text-muted-foreground sm:flex">
+                        {log.gameServer && (
+                            <span
+                                title={`Server: ${log.gameServer.name} (${log.gameServer.id})`}
+                                className="inline-flex max-w-32 items-center gap-1"
+                            >
+                                <Server className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{log.gameServer.name}</span>
+                            </span>
+                        )}
+                        {log.user && (
+                            <span
+                                title={`User: ${getUserDisplayName(log.user)} (${log.user.email})`}
+                                className="inline-flex max-w-28 items-center gap-1"
+                            >
+                                <User className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{getUserDisplayName(log.user)}</span>
+                            </span>
+                        )}
+                    </div>
+                )}
             </div>
 
-            {expanded && isExpandable && (
+            {expanded && (
                 <div className="space-y-2 border-t border-border/60 bg-muted/40 px-3 py-2 text-[11px] sm:pl-8">
                     <p className="whitespace-pre-wrap break-words font-mono text-foreground">
                         {log.message}
@@ -451,17 +426,17 @@ export function JobRunDetailsModal({ runId, isOpen, onClose }: JobRunDetailsModa
                                 )}
                             </div>
 
-                            <div className="overflow-hidden rounded-md border border-border bg-background">
-                                <div className="flex h-7 items-center gap-2 border-b border-border border-l-2 border-l-transparent bg-muted/50 px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                            <div className="overflow-clip rounded-md border border-border bg-background">
+                                <div className="sticky top-0 z-10 flex h-7 items-center gap-2 border-b border-border border-l-2 border-l-transparent bg-muted px-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                                     <span className="w-3.5 shrink-0" />
                                     <span className="w-[78px] shrink-0">Time</span>
-                                    <span className="w-12 shrink-0">Level</span>
+                                    <span className="w-10 shrink-0">Level</span>
                                     <span className="min-w-0 flex-1">Message</span>
                                     <span className="hidden shrink-0 sm:block">Context</span>
                                 </div>
 
                                 {data.logs.length > 0 ? (
-                                    <div className="max-h-96 overflow-y-auto">
+                                    <div>
                                         {data.logs.map((log) => (
                                             <LogEntryRow key={log.id} log={log} />
                                         ))}
