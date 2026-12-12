@@ -25,6 +25,8 @@ interface FtpPasswordDialogProps {
     serverIdentifier: string;
 }
 
+type PasswordUpdateResult = { generated: true; password: string } | { generated: false };
+
 export function FtpPasswordDialog({
     open,
     onOpenChange,
@@ -36,7 +38,7 @@ export function FtpPasswordDialog({
     const [passwordInput, setPasswordInput] = useState('');
     const [passwordConfirmInput, setPasswordConfirmInput] = useState('');
     const [passwordError, setPasswordError] = useState<string | null>(null);
-    const [passwordResult, setPasswordResult] = useState<string | null>(null);
+    const [passwordResult, setPasswordResult] = useState<PasswordUpdateResult | null>(null);
     const [isUpdatingPassword, startPasswordUpdate] = useTransition();
 
     const resetState = useCallback(() => {
@@ -52,34 +54,13 @@ export function FtpPasswordDialog({
         }
     }, [open, resetState]);
 
-    const generatePassword = useCallback(() => {
-        const length = Math.max(FTP_PASSWORD_MIN_LENGTH, 24);
-        const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@$%^&*()-_=+';
-
-        if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
-            const randomValues = new Uint32Array(length);
-            window.crypto.getRandomValues(randomValues);
-            let generated = '';
-            for (let i = 0; i < randomValues.length; i += 1) {
-                generated += charset[randomValues[i] % charset.length];
-            }
-            return generated;
-        }
-
-        let fallback = '';
-        for (let i = 0; i < length; i += 1) {
-            fallback += charset[Math.floor(Math.random() * charset.length)];
-        }
-        return fallback;
-    }, []);
-
     const handlePasswordCopy = useCallback(async () => {
-        if (!passwordResult) {
+        if (!passwordResult?.generated) {
             return;
         }
 
         try {
-            await navigator.clipboard.writeText(passwordResult);
+            await navigator.clipboard.writeText(passwordResult.password);
             toast({
                 title: t('toasts.passwordCopied'),
                 description: t('toasts.passwordCopiedDescription'),
@@ -92,7 +73,7 @@ export function FtpPasswordDialog({
                 variant: 'destructive',
             });
         }
-    }, [passwordResult, toast]);
+    }, [passwordResult, t, toast]);
 
     const handlePasswordSubmit = useCallback(() => {
         if (isUpdatingPassword) {
@@ -103,8 +84,9 @@ export function FtpPasswordDialog({
 
         const trimmedPassword = passwordInput.trim();
         const trimmedConfirm = passwordConfirmInput.trim();
+        const wasGenerated = trimmedPassword.length === 0;
 
-        if (trimmedPassword.length > 0) {
+        if (!wasGenerated) {
             if (trimmedPassword !== trimmedConfirm) {
                 setPasswordError(t('errors.passwordMismatch'));
                 return;
@@ -123,7 +105,7 @@ export function FtpPasswordDialog({
             void (async () => {
                 const result = await updateFtpPassword({
                     serverIdentifier,
-                    password: trimmedPassword.length > 0 ? trimmedPassword : undefined,
+                    password: wasGenerated ? undefined : trimmedPassword,
                 });
 
                 if (!result.success) {
@@ -137,53 +119,69 @@ export function FtpPasswordDialog({
                     return;
                 }
 
-                const nextPassword = result.password ?? trimmedPassword;
-                setPasswordResult(nextPassword || null);
-                setPasswordInput(nextPassword || '');
-                setPasswordConfirmInput(nextPassword || '');
-                toast({
-                    title: t('toasts.passwordUpdated'),
-                    description: t('toasts.passwordUpdatedDescription'),
-                });
+                setPasswordInput('');
+                setPasswordConfirmInput('');
+
+                if (result.generated) {
+                    setPasswordResult({ generated: true, password: result.password });
+                    toast({
+                        title: t('toasts.passwordUpdated'),
+                        description: t('toasts.passwordUpdatedGeneratedDescription'),
+                    });
+                } else {
+                    setPasswordResult({ generated: false });
+                    toast({
+                        title: t('toasts.passwordUpdated'),
+                        description: t('toasts.passwordUpdatedDescription'),
+                    });
+                }
             })();
         });
-    }, [isUpdatingPassword, passwordInput, passwordConfirmInput, serverIdentifier, toast]);
+    }, [isUpdatingPassword, passwordInput, passwordConfirmInput, serverIdentifier, t, toast]);
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                    <DialogTitle>{t('dialogTitle')}</DialogTitle>
+                    <DialogTitle>
+                        {passwordResult ? t('dialogTitleChanged') : t('dialogTitle')}
+                    </DialogTitle>
                     <DialogDescription>
-                        {passwordResult ? t('dialogDescriptionResult') : t('dialogDescriptionSet')}
+                        {passwordResult
+                            ? passwordResult.generated
+                                ? t('dialogDescriptionResult')
+                                : t('dialogDescriptionChanged')
+                            : t('dialogDescriptionSet')}
                     </DialogDescription>
                 </DialogHeader>
 
                 {passwordResult ? (
-                    <div className="space-y-4">
-                        <div className="rounded-md border bg-muted/40 p-4">
-                            <div className="mb-2 flex items-center justify-between text-xs uppercase text-muted-foreground">
-                                <span>{t('newPasswordLabel')}</span>
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-8 px-2"
-                                    onClick={handlePasswordCopy}
+                    passwordResult.generated ? (
+                        <div className="space-y-4">
+                            <div className="rounded-md border bg-muted/40 p-4">
+                                <div className="mb-2 flex items-center justify-between text-xs uppercase text-muted-foreground">
+                                    <span>{t('newPasswordLabel')}</span>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-8 px-2"
+                                        onClick={handlePasswordCopy}
+                                    >
+                                        <Copy className="mr-1 h-3.5 w-3.5" />
+                                        {t('copyButton')}
+                                    </Button>
+                                </div>
+                                <p
+                                    className="wrap-break-word font-mono text-sm"
+                                    data-testid="ftp-new-password"
                                 >
-                                    <Copy className="mr-1 h-3.5 w-3.5" />
-                                    {t('copyButton')}
-                                </Button>
+                                    {passwordResult.password}
+                                </p>
                             </div>
-                            <p
-                                className="wrap-break-word font-mono text-sm"
-                                data-testid="ftp-new-password"
-                            >
-                                {passwordResult}
-                            </p>
+                            <p className="text-xs text-muted-foreground">{t('warningText')}</p>
                         </div>
-                        <p className="text-xs text-muted-foreground">{t('warningText')}</p>
-                    </div>
+                    ) : null
                 ) : (
                     <div className="space-y-4">
                         <div className="space-y-2">
