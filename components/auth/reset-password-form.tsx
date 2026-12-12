@@ -14,7 +14,9 @@ import {
     resetPasswordSchema,
 } from '@/lib/validation/auth';
 import { getValidationMessage } from '@/lib/validation/common';
-import { Link } from '@/i18n/navigation';
+import { CheckCircle2 } from 'lucide-react';
+import { Link, useRouter } from '@/i18n/navigation';
+import { useToast } from '@/hooks/use-toast';
 
 interface ResetPasswordFormProps extends React.ComponentProps<'div'> {
     token?: string | null;
@@ -30,11 +32,13 @@ export function ResetPasswordForm({
     const t = useTranslations('RegisterLogin.resetPassword');
     const fieldsT = useTranslations('RegisterLogin.fields');
     const validationT = useTranslations('RegisterLogin.validation');
+    const router = useRouter();
+    const { toast } = useToast();
 
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [error, setError] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
+    const [isResetSuccess, setIsResetSuccess] = useState(false);
     const [loading, setLoading] = useState(false);
 
     useEffect(() => {
@@ -61,8 +65,10 @@ export function ResetPasswordForm({
     const handleSubmit = useCallback(
         async (e: React.FormEvent<HTMLFormElement>) => {
             e.preventDefault();
+            if (loading || isResetSuccess) {
+                return;
+            }
             setError(null);
-            setSuccess(null);
 
             try {
                 const parsed = resetPasswordSchema.parse({
@@ -79,18 +85,45 @@ export function ResetPasswordForm({
                 if (error) {
                     setError(error.message || t('errors.resetFailed'));
                 } else {
-                    setSuccess(t('success.reset'));
                     setNewPassword('');
                     setConfirmPassword('');
+                    setIsResetSuccess(true);
+                    toast({
+                        title: t('success.title'),
+                        description: t('success.reset'),
+                    });
+                    router.replace('/login');
                 }
-            } catch (err: any) {
+            } catch (err: unknown) {
                 setError(getValidationMessage(err) || t('errors.resetFailed'));
             } finally {
                 setLoading(false);
             }
         },
-        [token, newPassword, confirmPassword, t],
+        [token, newPassword, confirmPassword, loading, isResetSuccess, t, toast, router],
     );
+
+    if (isResetSuccess) {
+        return (
+            <div className={cn('flex flex-col gap-6 w-full', className)} {...props}>
+                <Card>
+                    <CardHeader className="text-center">
+                        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+                            <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+                        </div>
+                        <CardTitle className="text-xl">{t('success.title')}</CardTitle>
+                        <CardDescription>{t('success.reset')}</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4 text-center">
+                        <p className="text-sm text-muted-foreground">{t('success.redirecting')}</p>
+                        <Button asChild className="w-full">
+                            <Link href="/login">{t('success.goToLogin')}</Link>
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        );
+    }
 
     return (
         <div className={cn('flex flex-col gap-6 w-full', className)} {...props}>
@@ -144,11 +177,6 @@ export function ResetPasswordForm({
                             )}
                             {error && (
                                 <div className="text-red-500 text-sm text-center mt-2">{error}</div>
-                            )}
-                            {success && (
-                                <div className="text-green-600 text-sm text-center mt-2">
-                                    {success}
-                                </div>
                             )}
                             <Button type="submit" className="w-full" disabled={loading}>
                                 {loading ? t('button.resetting') : t('button.reset')}

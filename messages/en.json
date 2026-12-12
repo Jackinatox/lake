@@ -547,7 +547,10 @@
         "resetting": "Resetting..."
       },
       "success": {
-        "reset": "Your password has been updated. You can now log in."
+        "title": "Password updated",
+        "reset": "Your password has been updated. You can now log in.",
+        "redirecting": "Redirecting you to the login page...",
+        "goToLogin": "Go to login"
       },
       "errors": {
         "tokenMissing": "The reset token is missing. Please use the link from your email.",

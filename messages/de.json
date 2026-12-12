@@ -559,7 +559,10 @@
         "resetting": "Setze zurück..."
       },
       "success": {
-        "reset": "Dein Passwort wurde aktualisiert. Du kannst Dich jetzt anmelden."
+        "title": "Passwort aktualisiert",
+        "reset": "Dein Passwort wurde aktualisiert. Du kannst Dich jetzt anmelden.",
+        "redirecting": "Du wirst zur Anmeldung weitergeleitet...",
+        "goToLogin": "Zur Anmeldung"
       },
       "errors": {
         "tokenMissing": "Der Reset-Token fehlt. Bitte verwende den Link aus Deiner E-Mail.",
