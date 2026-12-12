@@ -268,22 +268,69 @@
     "pricing": {
       "title": "Price overview",
       "adjustUp": "Upgrade for the remaining {days} days",
-      "adjustDown": "Credit for the remaining {days} days",
       "extend": "Extension by {days} days (new configuration)",
       "extendOnly": "Extension by {days} days",
       "discount": "incl. {percent}% discount (−<amount></amount>)",
       "surcharge": "incl. {percent}% short-term surcharge (+<amount></amount>)",
-      "noRefund": "Upgrades are charged for the time left on your server, plus the full price of the extension. Downgrade credit is deducted from the extension; it is not paid out."
+      "noRefund": "Upgrades are charged for the time left on your server, plus the full price of the extension."
     },
     "status": {
       "noChange": "Change your configuration or choose an extension.",
       "extensionRequired": "Your server has expired. Choose an extension to change it.",
-      "creditExceeds": "Your downgrade credit is <amount></amount> more than the extension costs. Credit is not paid out, so choose a longer extension to make this change.",
-      "belowMinimum": "The minimum amount is <amount></amount>. Choose an extension or a bigger change."
+      "belowMinimum": "The minimum amount is <amount></amount>. Choose an extension or a bigger change.",
+      "useDowngrade": "This configuration is cheaper than your current one. Cheaper changes are free and are made under \"Downgrade & rebalance\".",
+      "useDowngradeAction": "Switch to downgrade & rebalance"
     },
     "footer": {
       "total": "Total",
       "continue": "Continue to payment"
+    },
+    "mode": {
+      "upgrade": "Upgrade & extend",
+      "downgrade": "Downgrade & rebalance"
+    },
+    "runtimeChange": {
+      "title": "Change overview",
+      "dailyPrice": "Price per day",
+      "runsUntil": "Server runs until",
+      "delta": "Runtime",
+      "deltaPlus": "+{days, plural, one {# day} other {# days}}",
+      "deltaMinus": "−{days, plural, one {# day} other {# days}}",
+      "deltaNone": "unchanged",
+      "button": "Apply change",
+      "status": {
+        "noChange": "Change CPU, RAM or the resource tier.",
+        "expired": "Your server has expired. Extend it under \"Upgrade & extend\".",
+        "tooLittleTime": "Your remaining runtime is not enough for this configuration (at least one day has to remain). Choose a smaller configuration or use \"Upgrade & extend\"."
+      },
+      "confirm": {
+        "title": "Apply this change?",
+        "spec": "New configuration: {cpu}, {ram} RAM, {tier}.",
+        "expiry": "Your server runs until {date} instead of {old}.",
+        "accept": "I accept that my server will run until {date} and that runtime is lost by rounding down to full days.",
+        "cancel": "Cancel",
+        "action": "Apply change",
+        "running": "Applying…",
+        "restart": "Your server will be restarted immediately. Connected players will be disconnected."
+      },
+      "success": {
+        "title": "Server changed",
+        "description": "Your server now runs until {date}.",
+        "descriptionRestarted": "Your server now runs until {date} and is restarting with the new limits."
+      },
+      "error": {
+        "title": "Change failed",
+        "pending": "Your previous change is still being applied. Please try again in a minute.",
+        "previousFailed": "Your previous change could not be applied yet. We have been notified and will fix it; please contact support if you need it sooner.",
+        "quoteChanged": "Your remaining runtime has changed since the page was loaded. Please check the updated numbers and confirm again.",
+        "tierBlocked": "The selected tier no longer fits your server's usage. Delete files or backups and try again.",
+        "applyFailed": "The change could not be applied. We have been notified and will take care of it.",
+        "notAllowed": "This change is not possible right now. Reload the page and try again."
+      },
+      "intro": "You only redistribute the value of your remaining runtime: cheaper extends your server, more expensive shortens it.",
+      "roundedNote": "rounded down to full days{hours, plural, =0 {} one { · # hour lost} other { · # hours lost}}",
+      "restartWarning": "Your server will be restarted immediately so the new limits apply. Connected players will be disconnected.",
+      "totalNote": "No payment, nothing is refunded"
     }
   },
   "buyGameServer": {
@@ -651,7 +698,7 @@
     "orderType": {
       "NEW": "New server",
       "UPGRADE": "Upgrade",
-      "DOWNGRADE": "Downgrade",
+      "DOWNGRADE": "Free change",
       "RENEW": "Renewal",
       "FREE_SERVER": "Free server",
       "TO_PAYED": "From Free to Paid",
@@ -748,7 +795,8 @@
       "upgradeOrderExists": "This server has been upgraded since the original purchase.",
       "upgradeOrderExistsDetail": "A self-service withdrawal is not possible because there are subsequent upgrade orders linked to this server. Please open a support ticket so we can handle this individually.",
       "openSupportTicket": "Open Support Ticket"
-    }
+    },
+    "downgradeRunsUntil": "runs until {date}"
   },
   "profile": {
     "tabs": {

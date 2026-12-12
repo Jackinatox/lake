@@ -60,8 +60,11 @@ the user to look at:
 ## Using the app from localhost
 
 `BETTER_AUTH_URL` is the public https host, so Better Auth sets `__Secure-` cookies with the
-`Secure` flag. Browsers still accept those on `http://localhost` / `127.0.0.1` because those
-count as secure contexts. On a plain-http LAN IP like `http://10.1.17.5:3000` they are silently
+`Secure` flag. Chrome/Firefox still accept those on `http://localhost` / `127.0.0.1` because
+those count as secure contexts, but Safari (and WebKit-based embedded browsers) drop them, so the
+login "works" (session created in the log) and the next page is logged out again. Fix: start the
+dev server with `BETTER_AUTH_URL=http://localhost:<port> NEXT_PUBLIC_APP_URL=http://localhost:<port>`
+(plain cookie names, no `Secure`). On a plain-http LAN IP like `http://10.1.17.5:3000` they are silently
 dropped, so browser login doesn't work there — unless the server is started with
 `BETTER_AUTH_URL` set to that http address, as in the section above.
 

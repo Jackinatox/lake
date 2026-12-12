@@ -20,7 +20,11 @@ async function provisionWithRetry(
                 logger.warn(
                     `Worker unreachable, retrying in ${RETRY_DELAY_MS / 1000}s (attempt ${attempt + 1}/${PROVISION_RETRIES + 1})`,
                     'PAYMENT',
-                    { userId: order.userId, gameServerId: order.gameServerId ?? undefined, details: { orderId: order.id, error } },
+                    {
+                        userId: order.userId,
+                        gameServerId: order.gameServerId ?? undefined,
+                        details: { orderId: order.id, error },
+                    },
                 );
                 await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
             } else {
@@ -134,7 +138,24 @@ export async function provisionCheckoutSession(
                     });
                     break;
                 }
-                case 'UPGRADE':
+                case 'UPGRADE': {
+                    // The server was changed for free after this checkout was opened (that change
+                    // expires open checkouts, but one can be paid in that very moment). Applying
+                    // it would undo that change with an old price: leave it for an admin.
+                    const newerDowngrade = await prisma.gameServerOrder.findFirst({
+                        where: {
+                            gameServerId: order.gameServerId,
+                            type: 'DOWNGRADE',
+                            status: 'PAID',
+                            createdAt: { gt: order.createdAt },
+                        },
+                        select: { id: true },
+                    });
+                    if (newerDowngrade) {
+                        throw new Error(
+                            `Superseded by downgrade ${newerDowngrade.id}: not applied. Refund it with server action NONE`,
+                        );
+                    }
                     // Retries itself; a final failure lands in the catch below and shows up
                     // as "Upgrade failed" in the admin gameserver panel (manual retry there).
                     await applyUpgradeOrderWithRetry(order);
@@ -143,6 +164,7 @@ export async function provisionCheckoutSession(
                         data: { provisioningStatus: 'SUBMITTED' },
                     });
                     break;
+                }
                 case 'TO_PAYED':
                     throw new Error('Feature not implemented yet.');
                 default:

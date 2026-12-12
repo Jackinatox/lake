@@ -29,7 +29,7 @@ export async function WithdrawalContent() {
         where: {
             userId,
             status: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
-            type: { notIn: ['FREE_SERVER'] },
+            type: { notIn: ['FREE_SERVER', 'DOWNGRADE'] },
             createdAt: { gte: withdrawalWindowDate },
         },
         include: {

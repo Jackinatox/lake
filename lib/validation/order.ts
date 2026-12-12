@@ -177,7 +177,7 @@ export const checkoutConfiguredParamsSchema = z.object({
     resourceTierId: integerRangeSchema('Resource tier', 1, 10_000),
 });
 
-// Change (up/downgrade) and/or extend a paid server. Disk/backups/ports come from the tier,
+// Upgrade and/or extend a paid server. Disk/backups/ports come from the tier,
 // the location is the server's own (no location switch yet). See docs/server-upgrade.md.
 export const checkoutUpgradeParamsSchema = z.object({
     type: z.literal('UPGRADE'),
@@ -187,6 +187,17 @@ export const checkoutUpgradeParamsSchema = z.object({
     cpuPercent: integerRangeSchema('CPU', 100, 3_200),
     ramMb: integerRangeSchema('RAM', 512, 262_144),
     extendDays: upgradeDurationSchema,
+});
+
+// Free change of a paid server (downgrade or rebalance), paid with runtime instead of money.
+// `acceptedDeltaDays` is the expiry shift the user confirmed; the action never applies a worse
+// one. See docs/server-upgrade.md.
+export const runtimeChangeParamsSchema = z.object({
+    ptServerId: serverIdentifierSchema,
+    resourceTierId: integerRangeSchema('Resource tier', 1, 10_000),
+    cpuPercent: integerRangeSchema('CPU', 100, 3_200),
+    ramMb: integerRangeSchema('RAM', 512, 262_144),
+    acceptedDeltaDays: integerRangeSchema('Accepted runtime change', -100_000, 100_000),
 });
 
 export const checkoutToPayedParamsSchema = z.object({

@@ -9,8 +9,10 @@ import { checkoutUpgradeParamsSchema } from '@/lib/validation/order';
 import type { ServerSpec } from '@/lib/upgrade/pricing';
 import type { ServerUsage } from '@/lib/upgrade/tierEligibility';
 import { PerformanceGroup, ResourceTierDisplay } from '@/models/prisma';
-import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ArrowDownCircle, ArrowLeft, ArrowUpCircle, Lock, ShieldCheck } from 'lucide-react';
 import React from 'react';
+import { RuntimeChangeConfig } from './RuntimeChangeConfig';
 import { UpgradeHardwareConfig, type UpgradeSelection } from './UpgradeHardwareConfig';
 import { useLakeLocale } from '@/hooks/useLakeLocale';
 import { useSearchParams } from 'next/navigation';
@@ -25,6 +27,8 @@ interface UpgradeGameServerProps {
     tiers: ResourceTierDisplay[];
     usage: ServerUsage | null;
     remainingMs: number;
+    /** Current expiry, ISO */
+    expiresAt: string;
 }
 
 const EXTEND_PARAM_VALUES = [7, 30, 90, 180] as const;
@@ -37,10 +41,16 @@ function UpgradeGameServer({
     tiers,
     usage,
     remainingMs,
+    expiresAt,
 }: UpgradeGameServerProps) {
     const searchParams = useSearchParams();
     const extendParam = Number(searchParams.get('extend'));
     const initialDays = EXTEND_PARAM_VALUES.find((d) => d === extendParam) ?? 0;
+    // The free mode converts the time left, so it needs some, and the current tier's price.
+    const canChangeWithRuntime = remainingMs > 0 && currentTier !== null;
+    const [mode, setMode] = React.useState<'upgrade' | 'downgrade'>(
+        canChangeWithRuntime && searchParams.get('mode') === 'downgrade' ? 'downgrade' : 'upgrade',
+    );
     const [step, setStep] = React.useState<'configure' | 'pay'>('configure');
     // Both steps live on one URL, so the browser keeps the scroll position when switching: on
     // small screens "continue" sits at the bottom and the payment step would open scrolled down.
@@ -116,7 +126,7 @@ function UpgradeGameServer({
         return (
             <div className="md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
                 {/* Sticky top bar */}
-                <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b py-3">
+                <div className="sticky top-0 z-10 -mx-2 md:-mx-8 px-2 md:px-8 bg-background/95 backdrop-blur-md border-b py-3">
                     <div className="w-full px-4 max-w-7xl mx-auto">
                         <div className="flex items-center gap-3">
                             <Button
@@ -155,7 +165,7 @@ function UpgradeGameServer({
                 </div>
 
                 {/* Sticky bottom bar */}
-                <div className="sticky bottom-0 z-10 bg-background/95 backdrop-blur-md border-t p-4">
+                <div className="sticky bottom-0 z-10 -mx-2 md:-mx-8 px-6 md:px-12 py-4 bg-background/95 backdrop-blur-md border-t">
                     <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-4">
                         <Button variant="outline" onClick={handleBackToConfigure}>
                             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -178,7 +188,7 @@ function UpgradeGameServer({
         <div className="md:-my-4 flex flex-col min-h-[calc(100dvh-4rem)]">
             {step === 'configure' && (
                 <>
-                    <div className="sticky top-0 z-10 bg-background/80 backdrop-blur-md border-b py-2">
+                    <div className="sticky top-0 z-10 -mx-2 md:-mx-8 px-2 md:px-8 bg-background/95 backdrop-blur-md border-b py-2">
                         <div className="w-full px-1 max-w-7xl mx-auto">
                             <div className="flex items-center gap-3">
                                 <Button variant="ghost" size="icon" asChild className="shrink-0">
@@ -204,18 +214,52 @@ function UpgradeGameServer({
                     </div>
 
                     <div className="w-full pt-4 pb-4 lg:pb-8 max-w-7xl mx-auto flex-1">
-                        <UpgradeHardwareConfig
-                            location={location}
-                            current={current}
-                            currentTier={currentTier}
-                            tiers={tiers}
-                            usage={usage}
-                            remainingMs={remainingMs}
-                            draftSelection={selectedConfig}
-                            onNext={handleNext}
-                            initialDays={initialDays}
-                            loading={loading}
-                        />
+                        {canChangeWithRuntime && (
+                            <Tabs
+                                value={mode}
+                                onValueChange={(v) => setMode(v as 'upgrade' | 'downgrade')}
+                                className="mb-4"
+                            >
+                                <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:inline-grid">
+                                    <TabsTrigger value="upgrade" className="gap-1.5">
+                                        <ArrowUpCircle className="h-4 w-4" />
+                                        {tu('mode.upgrade')}
+                                    </TabsTrigger>
+                                    <TabsTrigger value="downgrade" className="gap-1.5">
+                                        <ArrowDownCircle className="h-4 w-4" />
+                                        {tu('mode.downgrade')}
+                                    </TabsTrigger>
+                                </TabsList>
+                            </Tabs>
+                        )}
+                        {mode === 'downgrade' && currentTier ? (
+                            <RuntimeChangeConfig
+                                serverId={serverId}
+                                location={location}
+                                current={current}
+                                currentTier={currentTier}
+                                tiers={tiers}
+                                usage={usage}
+                                remainingMs={remainingMs}
+                                expiresAt={expiresAt}
+                            />
+                        ) : (
+                            <UpgradeHardwareConfig
+                                location={location}
+                                current={current}
+                                currentTier={currentTier}
+                                tiers={tiers}
+                                usage={usage}
+                                remainingMs={remainingMs}
+                                draftSelection={selectedConfig}
+                                onNext={handleNext}
+                                initialDays={initialDays}
+                                loading={loading}
+                                onSwitchToDowngrade={
+                                    canChangeWithRuntime ? () => setMode('downgrade') : undefined
+                                }
+                            />
+                        )}
                     </div>
                 </>
             )}

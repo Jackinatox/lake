@@ -126,9 +126,9 @@ export const ATTENTION_META: Record<AttentionKey, { label: string; hint: string 
     },
 };
 
-/** A paid `UPGRADE` order that was never applied to its server (`applyUpgradeOrder.ts`). */
+/** An `UPGRADE`/`DOWNGRADE` order that was never applied to its server (`applyUpgradeOrder.ts`). */
 export const FAILED_UPGRADE_ORDER_WHERE = {
-    type: 'UPGRADE',
+    type: { in: ['UPGRADE', 'DOWNGRADE'] },
     status: 'PAID',
     provisioningStatus: 'FAILED',
 } satisfies Prisma.GameServerOrderWhereInput;

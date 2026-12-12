@@ -137,7 +137,7 @@ function ServerGroup({ orders }: { orders: PaymentRow[] }) {
 function OrderRow({ order }: { order: PaymentRow }) {
     const t = useTranslations('payments');
     const locale = useLocale();
-    const { isFreeServer, isRefunded, canRequestRefund, refundLabelKey } =
+    const { isFreeServer, isDowngrade, isRefunded, canRequestRefund, refundLabelKey } =
         getOrderRefundState(order);
     const refundedCents = order.totalRefundedCents ?? 0;
 
@@ -150,6 +150,13 @@ function OrderRow({ order }: { order: PaymentRow }) {
             <div className="col-start-1 row-start-1 min-w-0 truncate md:col-start-2">
                 {/* Free orders only live in the "free servers" section, the type adds nothing */}
                 {!isFreeServer && t(`orderType.${order.paymentType}`)}
+                {isDowngrade && order.orderExpiresAt && (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                        {t('downgradeRunsUntil', {
+                            date: formatOrderDate(order.orderExpiresAt, locale),
+                        })}
+                    </span>
+                )}
                 {refundLabelKey && (
                     <span
                         className={`ml-2 text-xs font-medium ${
@@ -185,7 +192,7 @@ function OrderRow({ order }: { order: PaymentRow }) {
                             className={ROW_BUTTON}
                         />
                     )}
-                    {order.receiptUrl ? (
+                    {isDowngrade ? null : order.receiptUrl ? (
                         <Button variant="outline" size="sm" className={ROW_BUTTON} asChild>
                             <Link
                                 href={order.receiptUrl}

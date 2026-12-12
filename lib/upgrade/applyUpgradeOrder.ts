@@ -12,7 +12,7 @@ const RETRY_DELAYS_MS = [5_000, 30_000];
 const PAID_STATUSES = ['PAID', 'PARTIALLY_REFUNDED'] as const;
 
 /**
- * Applies a paid `UPGRADE` order to its server, retrying a failed attempt twice. Idempotent:
+ * Applies a paid `UPGRADE` (or free `DOWNGRADE`) order to its server, retrying a failed attempt twice. Idempotent:
  * `upgradeGameServer` sets absolute values (build, expiry) from the order, so running it again
  * after a partial success is harmless. Throws when all attempts fail; the caller marks the order
  * `provisioningStatus: FAILED`, which the admin gameserver panel lists as "Upgrade failed"
@@ -43,7 +43,7 @@ export async function applyUpgradeOrderWithRetry(order: GameServerOrder): Promis
 export type RetryUpgradeResult = { success: true } | { success: false; error: string };
 
 /**
- * Manual retry (admin) of a paid `UPGRADE` order whose application failed after all automatic
+ * Manual retry (admin) of a paid `UPGRADE` / `DOWNGRADE` order whose application failed after all automatic
  * attempts. Refuses anything that would overwrite newer state: an order that is not (or no
  * longer) paid, and an order followed by another paid order on the same server — applying the
  * old one would roll that newer order back.
@@ -54,7 +54,9 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
         include: { gameServer: { select: { status: true } } },
     });
 
-    if (!order || order.type !== 'UPGRADE') return { success: false, error: 'No upgrade order' };
+    if (!order || (order.type !== 'UPGRADE' && order.type !== 'DOWNGRADE')) {
+        return { success: false, error: 'No upgrade or downgrade order' };
+    }
     if (order.status !== 'PAID') {
         return { success: false, error: `Order is ${order.status}, not PAID` };
     }

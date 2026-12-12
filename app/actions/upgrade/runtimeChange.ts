@@ -1,0 +1,239 @@
+'use server';
+
+import type { GameServerOrder } from '@/app/client/generated/client';
+import { auth } from '@/auth';
+import { refuseIfSuspended } from '@/lib/gameserver/requireUnsuspended';
+import { logger } from '@/lib/logger';
+import { PAID_UPGRADE_DISABLED } from '@/lib/paidUpgrade';
+import prisma from '@/lib/prisma';
+import { applyUpgradeOrderWithRetry } from '@/lib/upgrade/applyUpgradeOrder';
+import { loadUpgradeContext } from '@/lib/upgrade/loadUpgradeContext';
+import { restartIfRunning } from '@/lib/upgrade/restartAfterChange';
+import {
+    isValidHardware,
+    quoteRuntimeChange,
+    type RuntimeChangeQuote,
+    type RuntimeChangeStatus,
+} from '@/lib/upgrade/pricing';
+import {
+    expireOpenUpgradeCheckouts,
+    findUnappliedServerChange,
+    type UnappliedOrderError,
+} from '@/lib/upgrade/serverChangeGuards';
+import { fetchServerUsage } from '@/lib/upgrade/serverUsage';
+import { tierBlockers } from '@/lib/upgrade/tierEligibility';
+import { runtimeChangeParamsSchema } from '@/lib/validation/order';
+import { headers } from 'next/headers';
+import type { z } from 'zod';
+
+export type RuntimeChangeError =
+    | UnappliedOrderError
+    /** Server suspended, change disabled, invalid pick, or the server changed meanwhile */
+    | 'NOT_ALLOWED'
+    /** The pricier config would leave less than a day of runtime */
+    | 'TOO_LITTLE_TIME'
+    /** The new expiry differs from the one the user accepted (time passed, prices changed) */
+    | 'QUOTE_CHANGED'
+    /** A smaller tier does not fit the current disk usage / backups / ports */
+    | 'TIER_BLOCKED'
+    /** Pterodactyl did not take the new build; the order is FAILED and an admin is alerted */
+    | 'APPLY_FAILED';
+
+/** Returned, not thrown: Next.js masks thrown messages and the UI explains each case. */
+export type RuntimeChangeResult =
+    | {
+          success: true;
+          newExpiresAt: string;
+          deltaDays: number;
+          /** A running server was restarted so the new limits apply */
+          restarted: boolean;
+      }
+    | { success: false; error: RuntimeChangeError };
+
+/**
+ * Free change of a paid server without Stripe: downgrade, or rebalance (e.g. less RAM for more
+ * CPU, paid with runtime). The remaining value is kept and the expiry moves by whole days,
+ * rounded down (`quoteRuntimeChange`). Recorded as a `DOWNGRADE` order (price 0, PAID) so the
+ * order chain used by refunds and withdrawals stays complete, then applied right away with the
+ * same code as a paid upgrade, and a running server is restarted so the new limits apply.
+ * See docs/server-upgrade.md.
+ */
+export async function changeServerWithRuntimeAction(
+    params: z.infer<typeof runtimeChangeParamsSchema>,
+): Promise<RuntimeChangeResult> {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) throw new Error('Not authenticated');
+    const user = session.user;
+    const { ptServerId, resourceTierId, cpuPercent, ramMb, acceptedDeltaDays } =
+        runtimeChangeParamsSchema.parse(params);
+
+    if (PAID_UPGRADE_DISABLED) return { success: false, error: 'NOT_ALLOWED' };
+
+    const ctx = await loadUpgradeContext(ptServerId, user.id);
+    if (!ctx) throw new Error(`No server found for runtime change. ptServerId: ${ptServerId}`);
+    const { server, location, currentTier, current } = ctx;
+
+    const refuse = (
+        reason: string,
+        error: RuntimeChangeError = 'NOT_ALLOWED',
+        details?: object,
+    ): RuntimeChangeResult => {
+        logger.info(`Refused runtime change: ${reason}`, 'GAME_SERVER', {
+            userId: user.id,
+            gameServerId: server.id,
+            details: { cpuPercent, ramMb, resourceTierId, acceptedDeltaDays, ...details },
+        });
+        return { success: false, error };
+    };
+
+    if (await refuseIfSuspended(server.id, 'runtimeChange', user.id)) {
+        return { success: false, error: 'NOT_ALLOWED' };
+    }
+    if (!isValidHardware(location, current, { cpuPercent, ramMb })) {
+        return refuse('CPU/RAM outside the allowed range');
+    }
+    // The daily rate needs the current tier's price; servers without one use the paid flow.
+    if (!currentTier) return refuse('server has no resource tier');
+    const newTier = ctx.tierOptions.find((tier) => tier.id === resourceTierId);
+    if (!newTier) return refuse('tier not available');
+    if (newTier.id !== currentTier.id) {
+        const usage = user.ptKey ? await fetchServerUsage(ptServerId, user.ptKey) : null;
+        const blockers = tierBlockers(newTier, currentTier, usage);
+        if (blockers.length > 0) {
+            return refuse('tier does not fit the server', 'TIER_BLOCKED', { blockers, usage });
+        }
+    }
+
+    // Serialize changes of this server: the check for an unapplied change and the creation of
+    // this order must not interleave with a second request, or both would be priced from the
+    // same expiry.
+    type Outcome =
+        | { error: RuntimeChangeError; status?: RuntimeChangeStatus; deltaDays?: number }
+        | { error?: undefined; order: GameServerOrder; quote: RuntimeChangeQuote };
+    const outcome = await prisma.$transaction(async (tx): Promise<Outcome> => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`server-change:${server.id}`}))`;
+
+        const unapplied = await findUnappliedServerChange(server.id, user.id, tx);
+        if (unapplied) return { error: unapplied };
+
+        const fresh = await tx.gameServer.findUniqueOrThrow({
+            where: { id: server.id },
+            select: { expires: true, cpuPercent: true, ramMB: true, diskMB: true },
+        });
+        // The context was read before the lock: refuse if the server changed in between.
+        if (
+            fresh.cpuPercent !== current.cpuPercent ||
+            fresh.ramMB !== current.ramMb ||
+            fresh.diskMB !== server.diskMB
+        ) {
+            return { error: 'NOT_ALLOWED' };
+        }
+
+        const quote = quoteRuntimeChange({
+            pf: location,
+            current,
+            target: {
+                cpuPercent,
+                ramMb,
+                tierId: newTier.id,
+                tierPriceCents: newTier.priceCents,
+            },
+            currentExpires: fresh.expires,
+        });
+        if (quote.status === 'TOO_LITTLE_TIME') return { error: 'TOO_LITTLE_TIME' };
+        if (quote.status !== 'OK') return { error: 'NOT_ALLOWED', status: quote.status };
+        // The user accepted a specific shift; time passing can only lower it (never by more
+        // than a day per day of waiting). Never apply a worse result than the one shown.
+        if (quote.deltaDays < acceptedDeltaDays) {
+            return { error: 'QUOTE_CHANGED', deltaDays: quote.deltaDays };
+        }
+
+        const order = await tx.gameServerOrder.create({
+            data: {
+                type: 'DOWNGRADE',
+                gameServerId: server.id,
+                userId: user.id,
+                ramMB: ramMb,
+                cpuPercent,
+                diskMB: newTier.diskMB,
+                backupCount: newTier.backups,
+                allocations: newTier.ports,
+                creationLocationId: location.id,
+                creationGameDataId: server.gameDataId,
+                resourceTierId: newTier.id,
+                price: 0,
+                expiresAt: quote.newExpiresAt,
+                // Settled without payment, like FREE_SERVER orders. PAID keeps it in the order
+                // chain that refunds revert along (lib/refund/undoRefundedOrder.ts).
+                status: 'PAID',
+                paidAt: new Date(),
+            },
+        });
+        return { order, quote };
+    });
+
+    if (outcome.error) {
+        return refuse('quote refused', outcome.error, {
+            status: outcome.status,
+            deltaDays: outcome.deltaDays,
+        });
+    }
+    const { order, quote } = outcome;
+
+    // An upgrade checkout opened before this would apply its old spec on top of this change.
+    await expireOpenUpgradeCheckouts(server.id, user.id);
+
+    try {
+        await applyUpgradeOrderWithRetry(order);
+    } catch (error) {
+        logger.fatal('Runtime change could not be applied after all retries', 'GAME_SERVER', {
+            userId: user.id,
+            gameServerId: server.id,
+            details: { orderId: order.id, error },
+        });
+        await prisma.gameServerOrder.update({
+            where: { id: order.id },
+            data: {
+                provisioningStatus: 'FAILED',
+                errorText: `Runtime change failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            },
+        });
+        return { success: false, error: 'APPLY_FAILED' };
+    }
+
+    await prisma.gameServerOrder.update({
+        where: { id: order.id },
+        data: { provisioningStatus: 'SUBMITTED' },
+    });
+
+    // The UI warns that the server restarts: the new CPU/RAM limits only apply after it.
+    const restarted = user.ptKey
+        ? await restartIfRunning({
+              ptServerId,
+              ptKey: user.ptKey,
+              userId: user.id,
+              gameServerId: server.id,
+          })
+        : false;
+
+    logger.info('Server changed with runtime', 'GAME_SERVER', {
+        userId: user.id,
+        gameServerId: server.id,
+        details: {
+            orderId: order.id,
+            from: current,
+            to: { cpuPercent, ramMb, tierId: newTier.id },
+            deltaDays: quote.deltaDays,
+            lostMs: Math.round(quote.lostMs),
+            expiresAt: quote.newExpiresAt,
+            restarted,
+        },
+    });
+
+    return {
+        success: true,
+        newExpiresAt: quote.newExpiresAt.toISOString(),
+        deltaDays: quote.deltaDays,
+        restarted,
+    };
+}

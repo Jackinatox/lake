@@ -280,22 +280,69 @@
     "pricing": {
       "title": "Preisübersicht",
       "adjustUp": "Upgrade für die restlichen {days} Tage",
-      "adjustDown": "Gutschrift für die restlichen {days} Tage",
       "extend": "Verlängerung um {days} Tage (neue Konfiguration)",
       "extendOnly": "Verlängerung um {days} Tage",
       "discount": "inkl. {percent} % Rabatt (−<amount></amount>)",
       "surcharge": "inkl. {percent} % Kurzzeitaufschlag (+<amount></amount>)",
-      "noRefund": "Upgrades werden für die Restlaufzeit Deines Servers berechnet, die Verlängerung zum vollen Preis. Eine Downgrade-Gutschrift wird mit der Verlängerung verrechnet, aber nicht ausgezahlt."
+      "noRefund": "Upgrades werden für die Restlaufzeit Deines Servers berechnet, die Verlängerung zum vollen Preis."
     },
     "status": {
       "noChange": "Ändere Deine Konfiguration oder wähle eine Verlängerung.",
       "extensionRequired": "Dein Server ist abgelaufen. Wähle eine Verlängerung, um ihn zu ändern.",
-      "creditExceeds": "Deine Downgrade-Gutschrift ist <amount></amount> höher als die Verlängerung. Gutschriften werden nicht ausgezahlt – wähle eine längere Verlängerung, um diese Änderung zu machen.",
-      "belowMinimum": "Der Mindestbetrag ist <amount></amount>. Wähle eine Verlängerung oder eine größere Änderung."
+      "belowMinimum": "Der Mindestbetrag ist <amount></amount>. Wähle eine Verlängerung oder eine größere Änderung.",
+      "useDowngrade": "Diese Konfiguration ist günstiger als Deine aktuelle. Günstigere Änderungen sind kostenlos und laufen über „Downgrade & Umverteilen“.",
+      "useDowngradeAction": "Zu Downgrade & Umverteilen wechseln"
     },
     "footer": {
       "total": "Gesamt",
       "continue": "Weiter zur Zahlung"
+    },
+    "mode": {
+      "upgrade": "Upgrade & Verlängerung",
+      "downgrade": "Downgrade & Umverteilen"
+    },
+    "runtimeChange": {
+      "title": "Änderungsübersicht",
+      "dailyPrice": "Preis pro Tag",
+      "runsUntil": "Server läuft bis",
+      "delta": "Laufzeit",
+      "deltaPlus": "+{days, plural, one {# Tag} other {# Tage}}",
+      "deltaMinus": "−{days, plural, one {# Tag} other {# Tage}}",
+      "deltaNone": "unverändert",
+      "button": "Änderung übernehmen",
+      "status": {
+        "noChange": "Ändere CPU, RAM oder das Resource-Tier.",
+        "expired": "Dein Server ist abgelaufen. Verlängere ihn unter „Upgrade & Verlängerung“.",
+        "tooLittleTime": "Deine Restlaufzeit reicht für diese Konfiguration nicht (mindestens ein Tag muss bleiben). Wähle eine kleinere Konfiguration oder nutze „Upgrade & Verlängerung“."
+      },
+      "confirm": {
+        "title": "Änderung übernehmen?",
+        "spec": "Neue Konfiguration: {cpu}, {ram} RAM, {tier}.",
+        "expiry": "Dein Server läuft dann bis {date} statt bis {old}.",
+        "accept": "Ich akzeptiere, dass mein Server bis {date} läuft und durch das Abrunden auf volle Tage Laufzeit verloren geht.",
+        "cancel": "Abbrechen",
+        "action": "Änderung übernehmen",
+        "running": "Wird übernommen…",
+        "restart": "Dein Server wird sofort neu gestartet. Verbundene Spieler werden getrennt."
+      },
+      "success": {
+        "title": "Server geändert",
+        "description": "Dein Server läuft jetzt bis {date}.",
+        "descriptionRestarted": "Dein Server läuft jetzt bis {date} und startet mit den neuen Limits neu."
+      },
+      "error": {
+        "title": "Änderung fehlgeschlagen",
+        "pending": "Deine vorherige Änderung wird gerade noch angewendet. Bitte versuche es in einer Minute erneut.",
+        "previousFailed": "Deine vorherige Änderung konnte noch nicht angewendet werden. Wir wurden benachrichtigt und kümmern uns darum; melde Dich beim Support, wenn es eilt.",
+        "quoteChanged": "Deine Restlaufzeit hat sich seit dem Laden der Seite geändert. Bitte prüfe die neuen Werte und bestätige erneut.",
+        "tierBlocked": "Das gewählte Tier passt nicht mehr zur Belegung Deines Servers. Lösche Dateien oder Backups und versuche es erneut.",
+        "applyFailed": "Die Änderung konnte nicht angewendet werden. Wir wurden benachrichtigt und kümmern uns darum.",
+        "notAllowed": "Diese Änderung ist gerade nicht möglich. Lade die Seite neu und versuche es erneut."
+      },
+      "intro": "Du verteilst nur den Wert Deiner Restlaufzeit um: Günstiger verlängert Deinen Server, teurer verkürzt ihn.",
+      "roundedNote": "auf volle Tage abgerundet{hours, plural, =0 {} one { · # Stunde verfällt} other { · # Stunden verfallen}}",
+      "restartWarning": "Dein Server wird sofort neu gestartet, damit die neuen Limits gelten. Verbundene Spieler werden getrennt.",
+      "totalNote": "Keine Zahlung, keine Erstattung"
     }
   },
   "buyGameServer": {
@@ -663,7 +710,7 @@
     "orderType": {
       "NEW": "Neuer Server",
       "UPGRADE": "Upgrade",
-      "DOWNGRADE": "Downgrade",
+      "DOWNGRADE": "Kostenlose Änderung",
       "RENEW": "Verlängerung",
       "FREE_SERVER": "Kostenloser Server",
       "TO_PAYED": "Von Gratis zu Bezahlt",
@@ -760,7 +807,8 @@
       "upgradeOrderExists": "Dieser Server wurde seit dem Kauf upgegradet.",
       "upgradeOrderExistsDetail": "Ein automatischer Widerruf ist nicht möglich, da es nachfolgende Upgrade-Bestellungen für diesen Server gibt. Bitte eröffne ein Support-Ticket, damit wir das individuell klären können.",
       "openSupportTicket": "Support-Ticket eröffnen"
-    }
+    },
+    "downgradeRunsUntil": "läuft bis {date}"
   },
   "profile": {
     "tabs": {

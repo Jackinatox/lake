@@ -95,6 +95,7 @@ async function PaymentList() {
         totalRefundedCents: pay.refunds
             .filter((r) => r.status === 'SUCCEEDED')
             .reduce((sum, r) => sum + r.amount, 0),
+        orderExpiresAt: pay.type === 'DOWNGRADE' ? pay.expiresAt : undefined,
         hasUserRefund: pay.refunds.some(
             (r) => r.type === 'WITHDRAWAL' && (r.status === 'SUCCEEDED' || r.status === 'PENDING'),
         ),
