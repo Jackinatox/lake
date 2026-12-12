@@ -2,7 +2,9 @@
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { WebSocketProvider } from '@/contexts/WebSocketContext';
+import { invalidatePTEnv, refetchPTEnv } from '@/hooks/usePTEnv';
 import { useConnectionState } from '@/hooks/useServerWebSocket';
+import { useRouter } from '@/i18n/navigation';
 import { GameServer } from '@/models/gameServerModel';
 import { Check, Loader2, Monitor, Wifi } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -54,9 +56,13 @@ export default function ServerLoader({
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const t = useTranslations();
+    const router = useRouter();
     // The in-flight request, shared by every caller so the poller and the event listeners
     // never stack parallel requests while the panel is slow or down.
     const inFlightRef = useRef<Promise<void> | null>(null);
+    // Tracks the server ID currently known to be installing so install-completion side effects
+    // (PT env refetch + SSR refresh) fire once per completed install and never loop.
+    const installingServerIdRef = useRef<string | null>(null);
 
     const doFetchServerData = useCallback(async () => {
         try {
@@ -108,6 +114,7 @@ export default function ServerLoader({
         }
     }, [
         baseUrl,
+        initialServer.defaultStartCommand,
         initialServer.egg_id,
         initialServer.expires,
         initialServer.gameConfig,
@@ -132,6 +139,53 @@ export default function ServerLoader({
         fetchServerData();
     }, [fetchServerData]);
 
+    // Sync refreshed SSR initialServer fields into client state immediately when router.refresh()
+    // delivers updated gameConfig / egg_id / startupCommand props.
+    useEffect(() => {
+        setServer((prev) =>
+            prev
+                ? {
+                      ...prev,
+                      egg_id: initialServer.egg_id,
+                      gameSlug: initialServer.gameSlug,
+                      gameConfig: initialServer.gameConfig,
+                      type: initialServer.type,
+                      expires: initialServer.expires,
+                      defaultStartCommand: initialServer.defaultStartCommand,
+                      startupCommand: initialServer.startupCommand,
+                  }
+                : prev,
+        );
+    }, [
+        initialServer.defaultStartCommand,
+        initialServer.egg_id,
+        initialServer.expires,
+        initialServer.gameConfig,
+        initialServer.gameSlug,
+        initialServer.startupCommand,
+        initialServer.type,
+    ]);
+
+    // Invalidate cached Pterodactyl env vars when installation starts, and refetch both
+    // env vars and SSR server props once when installation transitions from true -> false.
+    useEffect(() => {
+        if (isInstalling) {
+            if (installingServerIdRef.current !== ptServerId) {
+                invalidatePTEnv(ptServerId);
+                installingServerIdRef.current = ptServerId;
+            }
+            return;
+        }
+
+        if (installingServerIdRef.current === ptServerId) {
+            installingServerIdRef.current = null;
+            void refetchPTEnv(ptServerId, ptApiKey);
+            router.refresh();
+        } else {
+            installingServerIdRef.current = null;
+        }
+    }, [isInstalling, ptApiKey, ptServerId, router]);
+
     // Listen for manual restore/reinstall start/stop events from other components
     useEffect(() => {
         const offStart = onServerEvent('restore_started', (p) => {
@@ -151,6 +205,8 @@ export default function ServerLoader({
         const offReinstallStart = onServerEvent('reinstall_started', (p) => {
             if (p?.serverId === ptServerId) {
                 // reinstall is treated the same as a fresh install
+                invalidatePTEnv(ptServerId);
+                installingServerIdRef.current = ptServerId;
                 setIsInstalling(true);
                 setLoading(false);
             }
