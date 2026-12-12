@@ -13,6 +13,7 @@ import { GameServerType } from '@/app/client/generated/enums';
 import { EggFeature } from '@/app/client/generated/browser';
 import { GameConfig } from '@/models/config';
 import ModpackFeedbackCard from './feedback/ModpackFeedbackCard';
+import { DEFAULT_FILE_UPLOAD_MAX_SIZE_MB } from '@/app/GlobalConstants';
 
 export interface ModpackFeedbackProps {
     modpackId: string;
@@ -34,6 +35,7 @@ export interface ServerLoaderProps {
         startupCommand: string;
     };
     features: EggFeature[];
+    maxUploadFileSizeMB?: number;
     modpackFeedback?: ModpackFeedbackProps;
 }
 
@@ -46,6 +48,7 @@ export default function ServerLoader({
     baseUrl,
     initialServer,
     features,
+    maxUploadFileSizeMB = DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
     modpackFeedback,
 }: ServerLoaderProps) {
     const [server, setServer] = useState<GameServer | null>(null);
@@ -286,6 +289,7 @@ export default function ServerLoader({
                 ptApiKey={ptApiKey}
                 features={features}
                 loading={loading}
+                maxUploadFileSizeMB={maxUploadFileSizeMB}
                 modpackFeedback={modpackFeedback}
             />
         </WebSocketProvider>
@@ -301,12 +305,14 @@ function WebSocketGate({
     ptApiKey,
     features,
     loading: dataLoading,
+    maxUploadFileSizeMB,
     modpackFeedback,
 }: {
     server: GameServer;
     ptApiKey: string;
     features: EggFeature[];
     loading: boolean;
+    maxUploadFileSizeMB: number;
     modpackFeedback?: ModpackFeedbackProps;
 }) {
     const { isConnected, isLoading: wsLoading } = useConnectionState();
@@ -323,7 +329,12 @@ function WebSocketGate({
 
     return (
         <div className="max-w-screen-2xl mx-auto">
-            <GameDashboard server={server} ptApiKey={ptApiKey} features={features} />
+            <GameDashboard
+                server={server}
+                ptApiKey={ptApiKey}
+                features={features}
+                maxUploadFileSizeMB={maxUploadFileSizeMB}
+            />
             {modpackFeedback && (
                 <div className="mt-2.5">
                     <ModpackFeedbackCard

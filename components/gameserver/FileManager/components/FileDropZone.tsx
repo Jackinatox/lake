@@ -6,9 +6,12 @@ import { useTranslations } from 'next-intl';
 
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { DEFAULT_FILE_UPLOAD_MAX_SIZE_MB } from '@/app/GlobalConstants';
+import { resolveMaxUploadFileSizeMB } from '../uploadLimits';
 
 interface FileDropZoneProps {
     disabled?: boolean;
+    maxUploadFileSizeMB?: number;
     children: ReactNode;
     onFilesDrop: (files: FileList) => void;
     onFolderDrop: () => void;
@@ -48,11 +51,13 @@ function hasDirectoryFileSignal(files: FileList) {
 
 const FileDropZoneComponent = ({
     disabled,
+    maxUploadFileSizeMB = DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
     children,
     onFilesDrop,
     onFolderDrop,
 }: FileDropZoneProps) => {
     const t = useTranslations('gameserver.fileManager.dropZone');
+    const effectiveMaxUploadFileSizeMB = resolveMaxUploadFileSizeMB(maxUploadFileSizeMB);
     const dragDepthRef = useRef(0);
     const [isDraggingFiles, setIsDraggingFiles] = useState(false);
     const [isRejectingFolder, setIsRejectingFolder] = useState(false);
@@ -143,7 +148,9 @@ const FileDropZoneComponent = ({
                             {isRejectingFolder ? t('rejectTitle') : t('title')}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            {isRejectingFolder ? t('rejectDescription') : t('description')}
+                            {isRejectingFolder
+                                ? t('rejectDescription')
+                                : t('description', { maxSize: effectiveMaxUploadFileSizeMB })}
                         </p>
                     </div>
                 </div>
