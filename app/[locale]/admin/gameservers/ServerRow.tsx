@@ -36,12 +36,15 @@ import {
 import { GameServerAdminRow } from '@/models/prisma';
 import type { ServerWing } from '@/lib/Pterodactyl/serverWings';
 import { AdminServerActionsMenu } from './AdminServerActionsMenu';
+import type { ServerPayments } from './types';
 import { STATUS_META, TYPE_META, expiryTone } from './presentation';
 import { Link } from '@/i18n/navigation';
 
 type ServerRowProps = {
     server: GameServerAdminRow;
     errorCount: number;
+    /** Paid orders and refunds; `undefined` when the server has none (free, or never paid). */
+    payments: ServerPayments | undefined;
     /** Wing from the worker; `null` when unknown, unprovisioned or the lookup failed. */
     wing: ServerWing | null;
     /** Set when the worker lookup failed (or timed out) for the whole page. */
@@ -155,6 +158,7 @@ function IconLink({
 export default function ServerRow({
     server,
     errorCount,
+    payments,
     wing,
     wingError,
     selected,
@@ -165,6 +169,12 @@ export default function ServerRow({
     suspensionDefaultReason,
 }: ServerRowProps) {
     const [expanded, setExpanded] = useState(false);
+    // `lastExtended` starts out as the creation time, so only a later value is a real extension
+    const extendedAt =
+        server.lastExtended.getTime() - server.createdAt.getTime() > 60_000
+            ? server.lastExtended
+            : null;
+    const netPaidCents = payments ? payments.paidCents - payments.refundedCents : 0;
 
     const status = STATUS_META[server.status];
     const type = TYPE_META[server.type];
@@ -253,7 +263,7 @@ export default function ServerRow({
                                 </TooltipTrigger>
                                 <TooltipContent className="max-w-sm">
                                     <span className="block font-medium">
-                                        Suspended · {formatDate(suspension.expiresAt, true)}
+                                        Quarantined until {formatDate(suspension.expiresAt, true)}
                                         {isSuspensionProcessing(suspension) && ' (processing)'}
                                     </span>
                                     <span className="block">{suspension.reason}</span>
@@ -333,11 +343,30 @@ export default function ServerRow({
                         {server.backupCount}b · {server.allocations}p
                     </span>
 
-                    <span className={cn('w-14 shrink-0 text-right tabular-nums', type.text)}>
-                        {server.type === 'FREE' ? '—' : formatCents(server.price)}
-                    </span>
+                    {/* Everything the server has brought in, not the price of one order */}
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span
+                                className={cn('w-16 shrink-0 text-right tabular-nums', type.text)}
+                            >
+                                {payments ? formatCents(netPaidCents) : '—'}
+                            </span>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                            {payments ? (
+                                <>
+                                    {payments.count} payment{payments.count === 1 ? '' : 's'} ·{' '}
+                                    {formatCents(payments.paidCents)}
+                                    {payments.refundedCents > 0 &&
+                                        ` − ${formatCents(payments.refundedCents)} refunded`}
+                                </>
+                            ) : (
+                                'No paid orders'
+                            )}
+                        </TooltipContent>
+                    </Tooltip>
 
-                    {/* Buchungsdatum — absolute, because it is matched against invoices */}
+                    {/* First booking (creation) — absolute, because it is matched against invoices */}
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <span className="w-20 shrink-0 text-right tabular-nums text-muted-foreground">
@@ -345,8 +374,15 @@ export default function ServerRow({
                             </span>
                         </TooltipTrigger>
                         <TooltipContent>
-                            Booked {formatDate(server.createdAt, true)} (
-                            {formatRelative(server.createdAt)})
+                            <span className="block">
+                                First booked {formatDate(server.createdAt, true)} (
+                                {formatRelative(server.createdAt)})
+                            </span>
+                            <span className="block">
+                                {extendedAt
+                                    ? `Last extended ${formatDate(extendedAt, true)}`
+                                    : 'Never extended'}
+                            </span>
                         </TooltipContent>
                     </Tooltip>
 
@@ -511,7 +547,11 @@ export default function ServerRow({
                                     {formatDate(server.createdAt, true)}
                                 </Detail>
                                 <Detail label="Last extended">
-                                    {formatDate(server.lastExtended, true)}
+                                    {extendedAt ? (
+                                        formatDate(extendedAt, true)
+                                    ) : (
+                                        <span className="text-muted-foreground">never</span>
+                                    )}
                                 </Detail>
                                 <Detail label="Expires">
                                     <span
@@ -540,7 +580,7 @@ export default function ServerRow({
                                     ) : (
                                         <Undo2 className="h-3.5 w-3.5" />
                                     )}
-                                    {suspension.type} since {formatDate(suspension.createdAt, true)}
+                                    Quarantined since {formatDate(suspension.createdAt, true)}
                                     <span className="text-muted-foreground">
                                         {suspension.deleteAfterExpiry ? 'deleted' : 'lifted'} at{' '}
                                         {formatDate(suspension.expiresAt, true)}
