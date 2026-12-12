@@ -9,6 +9,7 @@ import { Euro } from '@/components/Euro';
 import { Separator } from '@/components/ui/separator';
 import { WithdrawableOrderItem } from './WithdrawableOrderItem';
 import { RefundHistoryItem } from './RefundHistoryItem';
+import { activePaidOrderWhere, isOrderEndingRefund } from '@/lib/refund/activeOrders';
 import { WITHDRAWAL_WINDOW_DAYS } from '@/lib/refund/refundLogic';
 import { Link } from '@/i18n/navigation';
 
@@ -27,8 +28,8 @@ export async function WithdrawalContent() {
 
     const eligibleOrders = await prisma.gameServerOrder.findMany({
         where: {
+            ...activePaidOrderWhere(),
             userId,
-            status: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
             type: { notIn: ['FREE_SERVER'] },
             createdAt: { gte: withdrawalWindowDate },
         },
@@ -54,13 +55,12 @@ export async function WithdrawalContent() {
         orderBy: { createdAt: 'desc' },
     });
 
-    // Filter out orders where the user already used their withdrawal right
+    // Filter out orders where the user already used their withdrawal right or a refund ended the order
     const withdrawableOrders = eligibleOrders.filter((order) => {
         const hasUsedWithdrawal = order.refunds.some(
             (r) =>
-                r.isAutomatic &&
-                r.type === 'WITHDRAWAL' &&
-                (r.status === 'SUCCEEDED' || r.status === 'PENDING'),
+                isOrderEndingRefund(r) ||
+                (r.isAutomatic && (r.status === 'SUCCEEDED' || r.status === 'PENDING')),
         );
         return !hasUsedWithdrawal && order.refundStatus !== 'FULL';
     });

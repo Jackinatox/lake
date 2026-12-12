@@ -3,6 +3,7 @@
 import { auth } from '@/auth';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
+import { activePaidOrderWhere } from '@/lib/refund/activeOrders';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
 import { stripe } from '@/lib/stripe';
 import { refundRequestSchema } from '@/lib/validation/order';
@@ -35,7 +36,15 @@ export async function checkWithdrawalEligibility(
     const order = await prisma.gameServerOrder.findFirstOrThrow({
         where: { id: parsedOrderId, userId: session.user.id },
         include: {
-            refunds: { select: { amount: true, status: true, isAutomatic: true } },
+            refunds: {
+                select: {
+                    amount: true,
+                    status: true,
+                    isAutomatic: true,
+                    type: true,
+                    serverAction: true,
+                },
+            },
             gameServer: { select: { ptServerId: true } },
         },
     });
@@ -70,7 +79,17 @@ export async function requestUserWithdrawal(orderId: string): Promise<
 
     const order = await prisma.gameServerOrder.findFirstOrThrow({
         where: { id: parsedOrderId, userId: session.user.id },
-        include: { refunds: { select: { amount: true, status: true, isAutomatic: true } } },
+        include: {
+            refunds: {
+                select: {
+                    amount: true,
+                    status: true,
+                    isAutomatic: true,
+                    type: true,
+                    serverAction: true,
+                },
+            },
+        },
     });
 
     // Validate withdrawal eligibility
@@ -200,7 +219,11 @@ export async function requestUserWithdrawal(orderId: string): Promise<
     }
 }
 
-/** Whether a later paid order exists on the same gameserver (e.g. an upgrade or extension). */
+/**
+ * Whether a later still-active paid order exists on the same gameserver (e.g. an upgrade
+ * or extension). Orders already ended/reverted by a withdrawal or SHORTEN/SUSPEND refund
+ * are excluded, while unapplied active upgrades still block earlier withdrawals.
+ */
 async function hasLaterPaidOrders(order: {
     id: string;
     gameServerId: string | null;
@@ -209,9 +232,9 @@ async function hasLaterPaidOrders(order: {
     if (!order.gameServerId) return false;
     const count = await prisma.gameServerOrder.count({
         where: {
+            ...activePaidOrderWhere(),
             gameServerId: order.gameServerId,
             id: { not: order.id },
-            status: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
             createdAt: { gt: order.createdAt },
         },
     });
