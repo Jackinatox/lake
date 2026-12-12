@@ -16,7 +16,7 @@ import { getValidationMessage } from '@/lib/validation/common';
 import { checkoutConfiguredParamsSchema, gameConfigSchema } from '@/lib/validation/order';
 import type { Game, GameConfig } from '@/models/config';
 import { PerformanceGroup, ResourceTierDisplay } from '@/models/prisma';
-import { ArrowLeft, ArrowRight, Info, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Info } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -227,24 +227,15 @@ export default function SetupPageClient({
             <div className="w-full pt-4 pb-28 max-w-7xl mx-auto">
                 {/* Hardware summary card */}
                 <Card className="mb-6">
-                    <div className="flex items-center gap-2 p-3">
-                        <HardwareChipBar
-                            cpu={hardwareConfig.cpuPercent / 100}
-                            ram={hardwareConfig.ramMb / 1024}
-                            days={hardwareConfig.durationsDays}
-                            diskGB={hardwareConfig.diskMb / 1024}
-                            backups={hardwareConfig.backupCount}
-                            ports={hardwareConfig.allocations}
-                            totalCents={price?.totalCents ?? 0}
-                            className="flex-1"
-                        />
-                        <Button variant="outline" size="sm" asChild className="shrink-0">
-                            <Link href={backHref}>
-                                <Pencil className="h-3 w-3 mr-1.5" />
-                                {t('setup.edit')}
-                            </Link>
-                        </Button>
-                    </div>
+                    <HardwareChipBar
+                        cpu={hardwareConfig.cpuPercent / 100}
+                        ram={hardwareConfig.ramMb / 1024}
+                        days={hardwareConfig.durationsDays}
+                        diskGB={hardwareConfig.diskMb / 1024}
+                        backups={hardwareConfig.backupCount}
+                        ports={hardwareConfig.allocations}
+                        className="p-3"
+                    />
                 </Card>
 
                 {/* Game-specific configuration */}
