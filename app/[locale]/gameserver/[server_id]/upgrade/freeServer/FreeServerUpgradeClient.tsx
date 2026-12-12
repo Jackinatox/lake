@@ -18,7 +18,7 @@ import { HardwareConfig } from '@/models/config';
 import { ClientServer, PerformanceGroup } from '@/models/prisma';
 import { ArrowRight, Calendar, Check, Clock, Sparkles, TrendingUp, Zap } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatMBToGiB } from '@/lib/GlobalFunctions/ptResourceLogic';
 import formatVCores from '@/lib/GlobalFunctions/formatVCores';
 import { Link, useRouter } from '@/i18n/navigation';
@@ -45,7 +45,15 @@ export default function FreeServerUpgradeClient({
     const [extending, setExtending] = useState(false);
     const [cooldownOverrideEndsAt, setCooldownOverrideEndsAt] = useState<number | null>(null);
     const [now, setNow] = useState<number>(initialNow);
+    const clockOffsetRef = useRef<number | null>(null);
     const router = useRouter();
+
+    const getServerNow = () => {
+        if (clockOffsetRef.current === null) {
+            clockOffsetRef.current = initialNow - Date.now();
+        }
+        return Date.now() + clockOffsetRef.current;
+    };
 
     const serverCooldownEndsAt = server.lastExtended
         ? new Date(server.lastExtended).getTime() + EXTEND_COOLDOWN_MS
@@ -56,12 +64,18 @@ export default function FreeServerUpgradeClient({
             : (cooldownOverrideEndsAt ?? serverCooldownEndsAt);
 
     useEffect(() => {
+        if (clockOffsetRef.current === null) {
+            clockOffsetRef.current = initialNow - Date.now();
+        }
+    }, [initialNow]);
+
+    useEffect(() => {
         if (cooldownEndsAt === null) {
             return;
         }
 
         const tick = () => {
-            const current = Date.now();
+            const current = getServerNow();
             setNow(current);
             if (current >= cooldownEndsAt) {
                 window.clearInterval(intervalId);
@@ -113,7 +127,7 @@ export default function FreeServerUpgradeClient({
             const result = await extendFreeServer(server.ptServerId!);
 
             if (result.success) {
-                const extendedNow = Date.now();
+                const extendedNow = getServerNow();
                 setCooldownOverrideEndsAt(extendedNow + EXTEND_COOLDOWN_MS);
                 setNow(extendedNow);
                 toast({
@@ -125,7 +139,7 @@ export default function FreeServerUpgradeClient({
             } else {
                 if (result.canExtendAt) {
                     setCooldownOverrideEndsAt(new Date(result.canExtendAt).getTime());
-                    setNow(Date.now());
+                    setNow(getServerNow());
                 }
                 toast({
                     title: t('extend.error.title'),
