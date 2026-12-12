@@ -85,8 +85,6 @@ export function ResetPasswordForm({
                 if (error) {
                     setError(error.message || t('errors.resetFailed'));
                 } else {
-                    setNewPassword('');
-                    setConfirmPassword('');
                     setIsResetSuccess(true);
                     toast({
                         title: t('success.title'),
@@ -115,7 +113,9 @@ export function ResetPasswordForm({
                         <CardDescription>{t('success.reset')}</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4 text-center">
-                        <p className="text-sm text-muted-foreground">{t('success.redirecting')}</p>
+                        <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
+                            {t('success.redirecting')}
+                        </p>
                         <Button asChild className="w-full">
                             <Link href="/login">{t('success.goToLogin')}</Link>
                         </Button>
