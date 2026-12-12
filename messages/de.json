@@ -1632,7 +1632,7 @@
       "button": "Kostenlos verlängern",
       "extending": "Verlängere...",
       "cooldownButton": "Verfügbar in {time}",
-      "cooldownHint": "{hours, plural, one {Du kannst Deinen Server nur einmal pro Stunde verlängern.} other {Du kannst Deinen Server nur einmal alle # Stunden verlängern.}} Nächste Verlängerung möglich in {time}.",
+      "cooldownHint": "{hours, plural, one {Du kannst Deinen Server nur einmal pro Stunde verlängern.} other {Du kannst Deinen Server nur einmal alle # Stunden verlängern.}} Nächste Verlängerung möglich in {time}",
       "cooldownTime": {
         "hoursMinutes": "{hours} Std. {minutes} Min.",
         "hoursOnly": "{hours} Std.",
