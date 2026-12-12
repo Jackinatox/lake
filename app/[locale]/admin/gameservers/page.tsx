@@ -332,11 +332,16 @@ async function Gameservers({ searchParams }: { searchParams: Promise<SearchParam
             : [],
         // Which wing each row runs on — only the worker can read the PT database
         fetchServerWings(servers.flatMap((server) => (server.ptAdminId ? [server.ptAdminId] : []))),
-        // What each server has brought in: every paid order (creation, extensions, upgrades)…
+        // What each server has brought in: every paid order (creation, extensions, upgrades),
+        // excluding FREE_SERVER orders which are created with status 'PAID' and price 0…
         serverIds.length
             ? prisma.gameServerOrder.groupBy({
                   by: ['gameServerId'],
-                  where: { gameServerId: { in: serverIds }, status: { in: PAID_ORDER_STATUSES } },
+                  where: {
+                      gameServerId: { in: serverIds },
+                      status: { in: PAID_ORDER_STATUSES },
+                      type: { not: 'FREE_SERVER' },
+                  },
                   _sum: { price: true },
                   _count: { _all: true },
               })
