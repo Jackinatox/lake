@@ -40,10 +40,11 @@ interface DashboardHeaderProps {
 }
 
 const POWER_BUTTON_CLASSES = {
-    start: 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:border-emerald-600 focus-visible:ring-emerald-600/30 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-500',
+    start: 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:border-emerald-600 focus-visible:ring-emerald-600/30 dark:hover:bg-emerald-500',
     restart:
         'border-amber-500/60 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 hover:text-amber-800 focus-visible:border-amber-500 focus-visible:ring-amber-500/30 dark:border-amber-500/50 dark:bg-amber-500/15 dark:text-amber-400 dark:hover:bg-amber-500/25 dark:hover:text-amber-300',
     stop: 'border-red-500/60 bg-red-500/10 text-red-600 hover:bg-red-500/20 hover:text-red-700 focus-visible:border-red-500 focus-visible:ring-red-500/30 dark:border-red-500/50 dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/25 dark:hover:text-red-300',
+    kill: 'dark:bg-red-600 dark:text-white dark:hover:bg-red-500 dark:focus-visible:border-red-500 dark:focus-visible:ring-red-500/40',
 } as const;
 
 // Separate PowerControls component defined outside
@@ -127,7 +128,7 @@ function PowerControls({
                                 size="icon"
                                 aria-label={t('kill')}
                                 disabled={loading || isOffline}
-                                className="h-8 w-8"
+                                className={cn('h-8 w-8 ml-1.5', POWER_BUTTON_CLASSES.kill)}
                             >
                                 <Skull className="h-4 w-4" />
                             </Button>
@@ -173,6 +174,7 @@ function MobilePowerDropdown({
     onPowerAction,
 }: MobilePowerDropdownProps) {
     const t = useTranslations('gameserver.dashboard.power');
+    const tDashboard = useTranslations('gameserver.dashboard');
 
     const isTransitioning = serverStatus === 'starting' || serverStatus === 'stopping';
     const primaryAction = isTransitioning ? 'kill' : isRunning ? 'stop' : 'start';
@@ -180,7 +182,14 @@ function MobilePowerDropdown({
     const primaryVariant = isTransitioning ? 'destructive' : isRunning ? 'outline' : 'default';
     const primaryButtonClass = cn(
         'h-8 px-2 rounded-r-none border-r-0',
-        !isTransitioning && (isRunning ? POWER_BUTTON_CLASSES.stop : POWER_BUTTON_CLASSES.start),
+        POWER_BUTTON_CLASSES[primaryAction],
+    );
+    const chevronButtonClass = cn(
+        'h-8 px-1 rounded-l-none',
+        POWER_BUTTON_CLASSES[primaryAction],
+        primaryVariant === 'outline'
+            ? 'aria-expanded:bg-red-500/20 aria-expanded:text-red-700 dark:aria-expanded:bg-red-500/25 dark:aria-expanded:text-red-300'
+            : 'border-l-white/25',
     );
 
     return (
@@ -212,7 +221,12 @@ function MobilePowerDropdown({
                 )}
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="h-8 px-1 rounded-l-none">
+                        <Button
+                            variant={primaryVariant}
+                            size="sm"
+                            aria-label={tDashboard('serverControls')}
+                            className={chevronButtonClass}
+                        >
                             <ChevronDown className="h-3 w-3" />
                         </Button>
                     </DropdownMenuTrigger>
@@ -249,7 +263,7 @@ function MobilePowerDropdown({
                         <DropdownMenuSeparator />
                         <AlertDialogTrigger asChild disabled={loading || isOffline}>
                             <DropdownMenuItem
-                                className="gap-2 font-medium text-destructive focus:bg-destructive/10 focus:text-destructive dark:text-red-400 dark:focus:bg-destructive/20 dark:focus:text-red-300"
+                                className="gap-2 font-medium text-red-600 dark:text-red-400 focus:text-red-700 focus:bg-red-500/10 dark:focus:text-red-300 dark:focus:bg-red-500/20"
                                 onSelect={(e) => e.preventDefault()}
                             >
                                 <Skull className="h-4 w-4" />
