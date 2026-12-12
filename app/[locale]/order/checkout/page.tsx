@@ -9,6 +9,7 @@ import { ArrowLeft, Lock, ShieldCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { cache } from 'react';
+import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 
 const getCheckoutOrder = cache(async (userId: string, orderId: string) => {
@@ -83,9 +84,12 @@ export default async function OrderCheckoutPage({
 }: {
     searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-    const session = await auth.api.getSession({
-        headers: await headers(),
-    });
+    const [session, t] = await Promise.all([
+        auth.api.getSession({
+            headers: await headers(),
+        }),
+        getTranslations('orderFlow'),
+    ]);
     const awaitedSearchParams = await searchParams;
     const parsedSearchParams = orderCheckoutSearchParamsSchema.safeParse({
         orderId: awaitedSearchParams['orderId'],
@@ -147,7 +151,7 @@ export default async function OrderCheckoutPage({
                 <div className="w-full max-w-7xl mx-auto">
                     <div className="flex items-center gap-2 sm:gap-3">
                         <Button variant="ghost" size="icon" className="shrink-0 -ml-2.5" asChild>
-                            <Link href={backHref} aria-label="Back">
+                            <Link href={backHref} aria-label={t('back')}>
                                 <ArrowLeft className="h-4 w-4" />
                             </Link>
                         </Button>
@@ -172,7 +176,7 @@ export default async function OrderCheckoutPage({
             </div>
 
             {/* Content */}
-            <div className="flex-1 w-full pt-2 md:pt-6 pb-8 max-w-2xl mx-auto md:px-4">
+            <div className="flex-1 w-full pt-2 md:pt-6 pb-8 max-w-2xl mx-auto px-1 md:px-4">
                 <CustomServerPaymentElements
                     clientSecret={order.stripeClientSecret}
                     sessionId={order.stripeSessionId}

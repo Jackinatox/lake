@@ -115,7 +115,7 @@ function UpgradeGameServer({
     if (step === 'pay' && clientSecret && sessionId) {
         return (
             <div className="-my-2 md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
-                {/* Sticky top bar */}
+                {/* Sticky top bar — top-0 because Navbar unsticks on /upgrade/payedServer */}
                 <div className="sticky top-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-3 md:px-8">
                     <div className="w-full max-w-7xl mx-auto">
                         <div className="flex items-center gap-2 sm:gap-3">
@@ -148,7 +148,7 @@ function UpgradeGameServer({
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 w-full pt-2 md:pt-6 pb-8 max-w-2xl mx-auto md:px-4">
+                <div className="flex-1 w-full pt-2 md:pt-6 pb-8 max-w-2xl mx-auto px-1 md:px-4">
                     <CustomServerPaymentElements
                         clientSecret={clientSecret}
                         sessionId={sessionId}
@@ -179,6 +179,7 @@ function UpgradeGameServer({
         <div className="-my-2 md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
             {step === 'configure' && (
                 <>
+                    {/* top-0 because Navbar unsticks on /upgrade/payedServer */}
                     <div className="sticky top-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-2 md:px-8">
                         <div className="w-full max-w-7xl mx-auto">
                             <div className="flex items-center gap-2 sm:gap-3">
@@ -188,7 +189,10 @@ function UpgradeGameServer({
                                     asChild
                                     className="shrink-0 -ml-2.5"
                                 >
-                                    <Link href={`/gameserver/${serverId}`}>
+                                    <Link
+                                        href={`/gameserver/${serverId}`}
+                                        aria-label={tu('unavailable.back')}
+                                    >
                                         <ArrowLeft className="h-4 w-4" />
                                     </Link>
                                 </Button>
