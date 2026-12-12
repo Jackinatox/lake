@@ -11,8 +11,6 @@ import PasswordResetSuccessTemplate from './templates/PasswordResetSuccessTempla
 import ResetPasswordTemplate from './templates/ResetPassword';
 import ServerSuspendedTemplate from './templates/ServerSuspendedTemplate';
 import ServerUnsuspendedTemplate from './templates/ServerUnsuspendedTemplate';
-import SupportTicketCreatedTemplate from './templates/SupportTicketCreatedTemplate';
-import SupportTicketResponseTemplate from './templates/SupportTicketResponseTemplate';
 import TicketCreatedTemplate from './templates/TicketCreatedTemplate';
 import TicketReplyTemplate from './templates/TicketReplyTemplate';
 import TicketResolvedTemplate from './templates/TicketResolvedTemplate';
@@ -20,8 +18,8 @@ import TwoFactorCreatedTemplate from './templates/TwoFactorCreatedTemplate';
 import TwoFactorOtpTemplate from './templates/TwoFactorOtpTemplate';
 import TwoFactorRemovedTemplate from './templates/TwoFactorRemovedTemplate';
 import { percentToVCores } from '../GlobalFunctions/formatVCores';
-import { OrderType, SupportTicket, RefundServerAction } from '@/app/client/generated/browser';
-import { TicketCategory, TicketStatus } from '@/app/client/generated/enums';
+import { OrderType, RefundServerAction } from '@/app/client/generated/browser';
+import { TicketCategory } from '@/app/client/generated/enums';
 import { formatEuro } from '@/lib/GlobalFunctions/formatEuro';
 
 export async function sendConfirmEmail(to: string, url: string) {
@@ -67,57 +65,7 @@ export async function sendPasswordResetSuccessEmail(
     await sendMail(to, subject, html, 'PASSWORD_RESET_SUCCESS');
 }
 
-export async function sendTicketCreatedEmail(to: string, ticket: SupportTicket) {
-    const html = await render(
-        SupportTicketCreatedTemplate({
-            createdAt: ticket.createdAt,
-            status: ticket.status,
-            category: ticket.category,
-            message: ticket.message,
-            ticketId: ticket.ticketId,
-            ticketUrl: `${process.env.NEXT_PUBLIC_APP_URL}/support/tickets/${ticket.ticketId}/notImplementedYet`,
-        }),
-    );
-
-    await sendMail(
-        to,
-        'Dein Support-Ticket bei Scyed wurde erstellt',
-        html,
-        'SUPPORT_TICKET_CREATED',
-    );
-}
-
-interface SupportTicketResponseEmail {
-    to: string;
-    ticketId?: string;
-    agentName?: string;
-    responseMessage: string;
-    status?: TicketStatus;
-    ticketUrl?: string;
-    userName?: string;
-}
-
-export async function sendSupportTicketResponseEmail(data: SupportTicketResponseEmail) {
-    const html = await render(
-        SupportTicketResponseTemplate({
-            ticketId: data.ticketId,
-            agentName: data.agentName,
-            responseMessage: data.responseMessage,
-            status: data.status,
-            ticketUrl: data.ticketUrl,
-            userName: data.userName,
-        }),
-    );
-
-    await sendMail(
-        data.to,
-        'Neue Antwort auf dein Support-Ticket',
-        html,
-        'SUPPORT_TICKET_RESPONSE',
-    );
-}
-
-// New conversation-based ticket system (`Ticket` table), see docs/support-tickets.md.
+// Conversation-based ticket system (`Ticket` table), see docs/support-tickets.md.
 
 interface TicketEmailBase {
     to: string;

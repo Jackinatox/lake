@@ -173,7 +173,7 @@ const collectors: Metric[] = [
         help: 'Number of support tickets by status',
         type: 'gauge',
         collect: async () => {
-            const rows = await prisma.supportTicket.groupBy({
+            const rows = await prisma.ticket.groupBy({
                 by: ['status'],
                 _count: { _all: true },
             });
@@ -562,7 +562,7 @@ const collectors: Metric[] = [
         help: 'Number of support tickets grouped by category',
         type: 'gauge',
         collect: async () => {
-            const rows = await prisma.supportTicket.groupBy({
+            const rows = await prisma.ticket.groupBy({
                 by: ['category'],
                 _count: { _all: true },
             });

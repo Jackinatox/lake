@@ -18,7 +18,6 @@ import {
     Shield,
     SquarePlay,
     TableOfContents,
-    Ticket,
     Undo2,
     UsersIcon,
 } from 'lucide-react';
@@ -59,14 +58,8 @@ const sections: AdminSection[] = [
                 Icon: SquarePlay,
             },
             {
-                name: 'Tickets (legacy)',
-                description: 'Old contact form requests',
-                link: '/admin/tickets',
-                Icon: Ticket,
-            },
-            {
                 name: 'Support Inbox',
-                description: 'New ticket system: reply, notes, assign',
+                description: 'Manage tickets: reply, notes, assign',
                 link: '/admin/support',
                 Icon: MessagesSquare,
             },

@@ -36,7 +36,7 @@ export default async function MaintenancePage() {
 
                 <CardFooter className="flex flex-col sm:flex-row gap-3 justify-center">
                     <Button asChild>
-                        <Link href="/support">{t('contactSupport')}</Link>
+                        <Link href="/support/tickets">{t('contactSupport')}</Link>
                     </Button>
                     <Button variant="outline" asChild>
                         <Link href="/">{t('home')}</Link>
