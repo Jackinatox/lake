@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, useTransition, useMemo } from 'react';
+import { Fragment, useEffect, useState, useTransition, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useTheme } from 'next-themes';
@@ -616,6 +616,12 @@ export function KeyValueTable({ entries, categories }: KeyValueTableProps) {
         return stillExists ? selectedFilter : { kind: 'all' };
     }, [groupedEntries, selectedFilter]);
 
+    useEffect(() => {
+        if (!isSameFilter(activeFilter, selectedFilter)) {
+            setSelectedFilter(activeFilter);
+        }
+    }, [activeFilter, selectedFilter]);
+
     const visibleGroups = useMemo(
         () => groupedEntries.filter((group) => matchesFilter(group, activeFilter)),
         [groupedEntries, activeFilter],
@@ -646,39 +652,34 @@ export function KeyValueTable({ entries, categories }: KeyValueTableProps) {
 
     return (
         <div className="space-y-4">
-            <div
-                role="group"
-                aria-label="Filter by category"
-                className="flex flex-wrap items-center gap-2"
-            >
-                {filterOptions.map((option) => {
-                    const isActive = isSameFilter(activeFilter, option.filter);
+            {groupedEntries.length > 1 && (
+                <div
+                    role="group"
+                    aria-label="Filter by category"
+                    className="flex flex-wrap items-center gap-2"
+                >
+                    {filterOptions.map((option) => {
+                        const isActive = isSameFilter(activeFilter, option.filter);
 
-                    return (
-                        <Button
-                            key={option.key}
-                            type="button"
-                            size="sm"
-                            variant={isActive ? 'default' : 'outline'}
-                            aria-pressed={isActive}
-                            onClick={() => setSelectedFilter(option.filter)}
-                            className="h-8 gap-1.5"
-                        >
-                            <span>{option.label}</span>
-                            <span
-                                className={cn(
-                                    'rounded-full px-1.5 py-0.5 text-[11px] leading-none tabular-nums',
-                                    isActive
-                                        ? 'bg-primary-foreground/20 text-primary-foreground'
-                                        : 'bg-muted text-muted-foreground',
-                                )}
+                        return (
+                            <Button
+                                key={option.key}
+                                type="button"
+                                size="sm"
+                                variant={isActive ? 'default' : 'outline'}
+                                aria-pressed={isActive}
+                                onClick={() => setSelectedFilter(option.filter)}
+                                className="h-8 gap-1.5"
                             >
-                                {option.count}
-                            </span>
-                        </Button>
-                    );
-                })}
-            </div>
+                                <span>{option.label}</span>
+                                <span className="text-xs opacity-70 tabular-nums">
+                                    {option.count}
+                                </span>
+                            </Button>
+                        );
+                    })}
+                </div>
+            )}
 
             <div className="rounded-lg border">
                 <Table className="min-w-[860px] table-fixed">
