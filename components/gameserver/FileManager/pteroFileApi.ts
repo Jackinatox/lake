@@ -247,7 +247,7 @@ export function isFileUploadError(error: unknown): error is FileUploadError {
 }
 
 const FILE_TOO_LARGE_PATTERN =
-    /too large|entity too large|payload too large|request body too large|file size|upload limit|max(?:imum)?\s+(?:file\s+|upload\s+|body\s+)?size|exceeds?\s+(?:the\s+)?(?:max|limit|allowed)|size limit|maxbytes/i;
+    /\b(?:too large|larger than\b.*?\b(?:file\s+|upload\s+)?size|max(?:imum)?\s+(?:file\s+|upload\s+|body\s+)+(?:size|limit)|exceeds?\s+(?:the\s+)?(?:(?:max(?:imum)?|allowed)\s+)?(?:(?:file|upload|body)\s+)+(?:size|limit)|(?:file|upload)\s+size\s+limit|upload\s+limit|maxbytes)/i;
 
 function extractErrorMessage(responseText: string): string | undefined {
     const trimmed = responseText.trim();

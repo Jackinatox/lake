@@ -7,7 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { DEFAULT_FILE_UPLOAD_MAX_SIZE_MB } from '@/app/GlobalConstants';
-import { resolveMaxUploadFileSizeMB } from '../uploadLimits';
+import { formatMaxUploadFileSizeMB } from '../uploadLimits';
 
 interface FileDropZoneProps {
     disabled?: boolean;
@@ -57,7 +57,7 @@ const FileDropZoneComponent = ({
     onFolderDrop,
 }: FileDropZoneProps) => {
     const t = useTranslations('gameserver.fileManager.dropZone');
-    const effectiveMaxUploadFileSizeMB = resolveMaxUploadFileSizeMB(maxUploadFileSizeMB);
+    const displayMaxUploadFileSizeMB = formatMaxUploadFileSizeMB(maxUploadFileSizeMB);
     const dragDepthRef = useRef(0);
     const [isDraggingFiles, setIsDraggingFiles] = useState(false);
     const [isRejectingFolder, setIsRejectingFolder] = useState(false);
@@ -150,7 +150,7 @@ const FileDropZoneComponent = ({
                         <p className="text-xs text-muted-foreground">
                             {isRejectingFolder
                                 ? t('rejectDescription')
-                                : t('description', { maxSize: effectiveMaxUploadFileSizeMB })}
+                                : t('description', { maxSize: displayMaxUploadFileSizeMB })}
                         </p>
                     </div>
                 </div>

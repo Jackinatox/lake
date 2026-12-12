@@ -1429,7 +1429,7 @@
         "selectFilesText": "Wähle von Deinem Gerät aus.",
         "chooseFilesButton": "Dateien auswählen",
         "maxFileSizeInfo": "Maximale Dateigröße: {maxSize} MB pro Datei.",
-        "sftpHint": "Für größere Dateien nutze bitte SFTP (siehe FTP-Zugangsdaten oben).",
+        "sftpHint": "Für größere Dateien nutze bitte SFTP (siehe FTP-Zugangsdaten auf der Datei-Manager-Seite).",
         "fileTooLargeTitle": "Datei zu groß",
         "filesTooLargeTitle": "Dateien zu groß",
         "fileTooLargeSingleDescription": "„{fileName}“ ({fileSize}) überschreitet die maximale Upload-Größe von {maxSize} MB und wurde nicht hinzugefügt.",

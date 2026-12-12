@@ -16,15 +16,13 @@ import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { AlertCircle, UploadCloud } from 'lucide-react';
 import { formatFileSize } from '@/lib/Pterodactyl/file-utils';
-import { ChangeEvent, ReactNode, memo, useMemo, useState } from 'react';
+import { ChangeEvent, ReactNode, memo, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { DEFAULT_FILE_UPLOAD_MAX_SIZE_MB } from '@/app/GlobalConstants';
 import {
-    createFileList,
+    formatMaxUploadFileSizeMB,
     MAX_UPLOAD_FILES,
     type OversizedUploadFile,
-    partitionFilesBySize,
-    resolveMaxUploadFileSizeMB,
 } from '../uploadLimits';
 
 interface FileUploadDialogProps {
@@ -36,9 +34,10 @@ interface FileUploadDialogProps {
     files: FileList | null;
     maxUploadFileSizeMB?: number;
     oversizedFiles?: OversizedUploadFile[];
+    omittedCount?: number;
     uploadError?: string | null;
     onOpenChange: (open: boolean) => void;
-    onFileSelect: (files: FileList | null, oversizedFiles?: OversizedUploadFile[]) => void;
+    onFileSelect: (files: FileList | null) => void;
     onAbort: () => void;
     onUpload: () => void;
 }
@@ -60,7 +59,8 @@ const FileUploadDialogComponent = ({
     isUploading,
     files,
     maxUploadFileSizeMB = DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
-    oversizedFiles,
+    oversizedFiles = [],
+    omittedCount = 0,
     uploadError,
     onOpenChange,
     onFileSelect,
@@ -68,10 +68,7 @@ const FileUploadDialogComponent = ({
     onUpload,
 }: FileUploadDialogProps) => {
     const t = useTranslations('gameserver.fileManager.upload');
-    const effectiveMaxUploadFileSizeMB = resolveMaxUploadFileSizeMB(maxUploadFileSizeMB);
-    const [omittedCount, setOmittedCount] = useState(0);
-    const [localOversizedFiles, setLocalOversizedFiles] = useState<OversizedUploadFile[]>([]);
-    const displayedOversizedFiles = oversizedFiles ?? localOversizedFiles;
+    const displayMaxUploadFileSizeMB = formatMaxUploadFileSizeMB(maxUploadFileSizeMB);
 
     const progressLabel = useMemo(() => {
         if (!isUploading) return null;
@@ -80,55 +77,14 @@ const FileUploadDialogComponent = ({
 
     const totalBytes = useMemo(() => getTotalBytes(files), [files]);
 
-    const handleDialogOpenChange = (nextOpen: boolean) => {
-        if (!nextOpen && !isUploading) {
-            setOmittedCount(0);
-            setLocalOversizedFiles([]);
-        }
-        onOpenChange(nextOpen);
-    };
-
     const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
         const selected = event.target.files;
-        if (!selected || selected.length === 0) {
-            setOmittedCount(0);
-            setLocalOversizedFiles([]);
-            onFileSelect(null, []);
-            return;
-        }
-
-        const { acceptedFiles, oversizedFiles: rejected } = partitionFilesBySize(
-            selected,
-            effectiveMaxUploadFileSizeMB,
-        );
-        const rejectedSummaries: OversizedUploadFile[] = rejected.map((file) => ({
-            name: file.name,
-            size: file.size,
-        }));
-        setLocalOversizedFiles(rejectedSummaries);
-
-        if (acceptedFiles.length === 0) {
-            setOmittedCount(0);
-            onFileSelect(null, rejectedSummaries);
-            event.target.value = '';
-            return;
-        }
-
-        if (acceptedFiles.length > MAX_UPLOAD_FILES) {
-            setOmittedCount(acceptedFiles.length - MAX_UPLOAD_FILES);
-            onFileSelect(
-                createFileList(acceptedFiles.slice(0, MAX_UPLOAD_FILES)),
-                rejectedSummaries,
-            );
-        } else {
-            setOmittedCount(0);
-            onFileSelect(createFileList(acceptedFiles), rejectedSummaries);
-        }
+        onFileSelect(selected && selected.length > 0 ? selected : null);
         event.target.value = '';
     };
 
     return (
-        <Dialog open={open} onOpenChange={handleDialogOpenChange}>
+        <Dialog open={open} onOpenChange={onOpenChange}>
             {children && <DialogTrigger asChild>{children}</DialogTrigger>}
             <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden">
                 <DialogHeader className="shrink-0">
@@ -159,37 +115,37 @@ const FileUploadDialogComponent = ({
                             />
                         </div>
                         <p className="mt-4 text-xs font-medium text-muted-foreground">
-                            {t('maxFileSizeInfo', { maxSize: effectiveMaxUploadFileSizeMB })}
+                            {t('maxFileSizeInfo', { maxSize: displayMaxUploadFileSizeMB })}
                         </p>
-                        <p className="mt-1 text-xs text-muted-foreground">{t('sftpHint')}</p>
+                        {oversizedFiles.length === 0 && (
+                            <p className="mt-1 text-xs text-muted-foreground">{t('sftpHint')}</p>
+                        )}
                     </div>
 
-                    {displayedOversizedFiles.length > 0 && (
+                    {oversizedFiles.length > 0 && (
                         <Alert variant="destructive">
                             <AlertCircle className="h-4 w-4" />
                             <AlertTitle>
-                                {displayedOversizedFiles.length === 1
+                                {oversizedFiles.length === 1
                                     ? t('fileTooLargeTitle')
                                     : t('filesTooLargeTitle')}
                             </AlertTitle>
                             <AlertDescription className="space-y-2">
                                 <p>
-                                    {displayedOversizedFiles.length === 1
+                                    {oversizedFiles.length === 1
                                         ? t('fileTooLargeSingleDescription', {
-                                              fileName: displayedOversizedFiles[0].name,
-                                              fileSize: formatFileSize(
-                                                  displayedOversizedFiles[0].size,
-                                              ),
-                                              maxSize: effectiveMaxUploadFileSizeMB,
+                                              fileName: oversizedFiles[0].name,
+                                              fileSize: formatFileSize(oversizedFiles[0].size),
+                                              maxSize: displayMaxUploadFileSizeMB,
                                           })
                                         : t('fileTooLargeMultipleDescription', {
-                                              count: displayedOversizedFiles.length,
-                                              maxSize: effectiveMaxUploadFileSizeMB,
+                                              count: oversizedFiles.length,
+                                              maxSize: displayMaxUploadFileSizeMB,
                                           })}
                                 </p>
-                                {displayedOversizedFiles.length > 1 && (
+                                {oversizedFiles.length > 1 && (
                                     <ul className="max-h-24 space-y-1 overflow-y-auto rounded bg-destructive/10 p-2 text-xs">
-                                        {displayedOversizedFiles.map((file, index) => (
+                                        {oversizedFiles.map((file, index) => (
                                             <li
                                                 key={`${file.name}-${file.size}-${index}`}
                                                 className="flex items-center gap-2"
@@ -271,7 +227,7 @@ const FileUploadDialogComponent = ({
                     <Button
                         type="button"
                         variant="outline"
-                        onClick={() => (isUploading ? onAbort() : handleDialogOpenChange(false))}
+                        onClick={() => (isUploading ? onAbort() : onOpenChange(false))}
                     >
                         {isUploading ? t('abortButton') : t('cancelButton')}
                     </Button>

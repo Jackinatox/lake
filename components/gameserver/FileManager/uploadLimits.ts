@@ -14,6 +14,11 @@ export function resolveMaxUploadFileSizeMB(value?: number | null): number {
     return DEFAULT_FILE_UPLOAD_MAX_SIZE_MB;
 }
 
+export function formatMaxUploadFileSizeMB(value?: number | null): number {
+    const resolved = resolveMaxUploadFileSizeMB(value);
+    return resolved >= 1 ? Number(resolved.toFixed(1)) : Number(resolved.toFixed(2));
+}
+
 export function maxUploadFileSizeBytes(maxSizeMB = DEFAULT_FILE_UPLOAD_MAX_SIZE_MB): number {
     return resolveMaxUploadFileSizeMB(maxSizeMB) * 1024 * 1024;
 }

@@ -1417,7 +1417,7 @@
         "selectFilesText": "Select from your device.",
         "chooseFilesButton": "Choose files",
         "maxFileSizeInfo": "Maximum file size: {maxSize} MB per file.",
-        "sftpHint": "For larger files, please use SFTP (see FTP access details above).",
+        "sftpHint": "For larger files, please use SFTP (see FTP access details on the file manager page).",
         "fileTooLargeTitle": "File too large",
         "filesTooLargeTitle": "Files too large",
         "fileTooLargeSingleDescription": "\"{fileName}\" ({fileSize}) exceeds the maximum upload size of {maxSize} MB and was not added.",
