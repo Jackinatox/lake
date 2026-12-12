@@ -41,10 +41,11 @@ import {
 } from 'lucide-react';
 
 // Better Auth's twoFactor plugin only enforces 2FA on credential sign-ins
-// (email/username) and requires a password to enable/disable it. OAuth-only
-// sessions therefore can't manage 2FA, so we block the UI for them. These are
-// the login methods recorded by the lastLoginMethod plugin for credentials;
-// anything else (google, discord, ...) is treated as an OAuth session.
+// (email/username) and requires a password to enable/disable it. OAuth sessions
+// therefore can't manage 2FA, so we block the UI for them, and OAuth sign-ins
+// are blocked on the server while 2FA is enabled so 2FA cannot be bypassed.
+// These are the login methods recorded by the lastLoginMethod plugin for
+// credentials; anything else (google, discord, ...) is treated as an OAuth session.
 const CREDENTIAL_METHODS = ['email', 'username'];
 
 type SetupStep = 'password' | 'scan' | 'backup';
@@ -251,6 +252,12 @@ export default function TwoFactorSetup() {
                             </div>
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" />
                         </div>
+                        <div className="flex items-start gap-2 rounded-lg border border-dashed p-3">
+                            <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                            <p className="text-xs text-muted-foreground">
+                                {t('oauthDisabledNotice')}
+                            </p>
+                        </div>
                         <Button
                             variant="destructive"
                             size="sm"
@@ -314,6 +321,12 @@ export default function TwoFactorSetup() {
                                     {t('passwordStepDescription')}
                                 </DialogDescription>
                             </DialogHeader>
+                            <div className="flex items-start gap-2 rounded-lg border border-dashed p-3">
+                                <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                                <p className="text-xs text-muted-foreground">
+                                    {t('oauthDisabledSetupNotice')}
+                                </p>
+                            </div>
                             <div className="space-y-2">
                                 <Label htmlFor="enable-password">{t('password')}</Label>
                                 <Input
