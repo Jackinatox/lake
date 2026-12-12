@@ -75,6 +75,15 @@ export default function AdminUserPicker({
     const [users, setUsers] = useState<LogUserOption[]>([]);
     const [resolved, setResolved] = useState<LogUserOption | null>(selectedUser ?? null);
     const debouncedQuery = useDebounce(query, 300);
+    // The keyboard-highlighted item, controlled here instead of left to cmdk. cmdk only picks a
+    // new highlight while *it* filters; with server-side results it keeps pointing at an item
+    // from the previous list after the new one arrives, so Enter selected nothing. Moving it to
+    // the first result whenever the results change makes Enter pick what the list shows on top.
+    const [highlighted, setHighlighted] = useState('');
+
+    useEffect(() => {
+        setHighlighted(users[0]?.id ?? '');
+    }, [users]);
 
     // The user we can actually name right now: the one the caller handed us, or one we looked up.
     const known =
@@ -154,7 +163,11 @@ export default function AdminUserPicker({
                     className="w-[var(--radix-popover-trigger-width)] min-w-72 p-0"
                     align="start"
                 >
-                    <Command shouldFilter={false}>
+                    <Command
+                        shouldFilter={false}
+                        value={highlighted}
+                        onValueChange={setHighlighted}
+                    >
                         <CommandInput
                             placeholder={text.searchPlaceholder}
                             value={query}
