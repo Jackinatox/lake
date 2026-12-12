@@ -64,18 +64,6 @@ export async function requireApiKeyOrAdmin(
         });
 
         if (!verification.valid) {
-            await logger.warn(
-                'Rejected API key request: key verification failed',
-                'AUTHENTICATION',
-                {
-                    ...reqCtx,
-                    details: {
-                        permission,
-                        reason: 'invalid_key',
-                        errorCode: verification.error?.code ?? null,
-                    },
-                },
-            );
             return new Response('Forbidden\n', { status: 403 });
         }
 
@@ -95,7 +83,7 @@ export async function requireApiKeyOrAdmin(
                     },
                 },
             );
-            return new Response('Unauthorized\n', { status: 401 });
+            return new Response('Forbidden\n', { status: 403 });
         }
 
         const owner = await prisma.user.findUnique({
@@ -120,7 +108,7 @@ export async function requireApiKeyOrAdmin(
                     reason: 'owner_not_found',
                 },
             });
-            return new Response('Unauthorized\n', { status: 401 });
+            return new Response('Forbidden\n', { status: 403 });
         }
 
         if (isUserBanned(owner)) {
