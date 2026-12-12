@@ -109,7 +109,7 @@ export function FtpPasswordDialog({
                 });
 
                 if (!result.success) {
-                    const errorMessage = result.error ?? t('toasts.updateFailed');
+                    const errorMessage = result.error;
                     setPasswordError(errorMessage);
                     toast({
                         title: t('toasts.updateFailed'),
