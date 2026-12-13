@@ -273,7 +273,8 @@
       "extendOnly": "Extension by {days} days",
       "discount": "incl. {percent}% discount (−<amount></amount>)",
       "surcharge": "incl. {percent}% short-term surcharge (+<amount></amount>)",
-      "noRefund": "Upgrades are charged for the time left on your server, plus the full price of the extension. Downgrade credit is deducted from the extension; it is not paid out."
+      "noRefund": "Upgrades are charged for the time left on your server, plus the full price of the extension. Downgrade credit is deducted from the extension; it is not paid out.",
+      "restartWarning": "Your server will be restarted automatically once the upgrade is applied, so it is briefly offline. Players on it are disconnected."
     },
     "status": {
       "noChange": "Change your configuration or choose an extension.",
