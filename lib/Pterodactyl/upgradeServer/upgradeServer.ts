@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import type { GameServerOrder } from '@/app/client/generated/browser';
 import { logger } from '@/lib/logger';
 import { createPtClient } from '../ptAdminClient';
+import { startOrRestartAfterChange } from '../serverPower';
 import toggleSuspendGameServer from '../suspendServer/suspendServer';
 
 /**
@@ -86,6 +87,20 @@ export default async function upgradeGameServer(serverOrder: GameServerOrder) {
                 ...(extended && { lastExtended: new Date() }),
             },
         });
+
+        // Suspending stopped the process and unsuspending does not start it, so an expired
+        // server is started here; a running one restarts to pick up new CPU/RAM. `expires`
+        // is judged as well as `status` because a retry after a partial success already sees
+        // ACTIVE (the unsuspend above wrote it) but still the old expiry. A server that stays
+        // admin-suspended is refused by PT anyway.
+        if (!resumed?.suspensionBlocked) {
+            await startOrRestartAfterChange(gameServer.id, {
+                wasExpired: gameServer.status === 'EXPIRED' || gameServer.expires <= new Date(),
+                restartForNewLimits:
+                    serverOrder.cpuPercent !== gameServer.cpuPercent ||
+                    serverOrder.ramMB !== gameServer.ramMB,
+            });
+        }
     } catch (error) {
         // `error`, not `fatal`: callers retry (lib/upgrade/applyUpgradeOrder.ts) and log the
         // final failure themselves.
