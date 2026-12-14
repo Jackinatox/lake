@@ -127,6 +127,7 @@ async function serverCrap({ params }: { params: Promise<{ locale: string; server
         return (
             <div className="">
                 <ServerLoader
+                    key={ptServerId}
                     ptServerId={ptServerId}
                     ptApiKey={ptApiKey}
                     baseUrl={baseUrl}
