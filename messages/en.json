@@ -374,7 +374,35 @@
         "range": "Must be between {min} and {max}"
       },
       "minecraft": {
+        "serverSoftwareTab": "Server Software",
         "modpackTab": "Modpack (Beta)",
+        "flavor": {
+          "label": "Game Flavor",
+          "description": "Choose your server software (Paper, Vanilla, Fabric, etc.)",
+          "placeholder": "Select a flavor",
+          "current": "(current)"
+        },
+        "flavors": {
+          "vanilla": "Original Minecraft without mods or plugins",
+          "paper": "Recommended for plugins & best performance",
+          "purpur": "Paper-based with extra configuration options & plugins",
+          "spigot": "Classic plugin server",
+          "bukkit": "Classic plugin server (foundation of Spigot)",
+          "fabric": "Ideal for lightweight, modern mods & performance mods",
+          "forge": "Ideal for classic & large modpacks",
+          "neoforge": "Modern successor to Forge for current modpacks",
+          "quilt": "Fabric-compatible alternative for lightweight mods",
+          "sponge": "Dedicated platform for Sponge plugins & mods",
+          "bungeecord": "Proxy for linking multiple Minecraft servers",
+          "velocity": "Modern, fast proxy for server networks",
+          "waterfall": "Paper-based proxy (successor to BungeeCord)",
+          "folia": "Experimental multithreaded Paper fork for very large servers"
+        },
+        "version": {
+          "label": "Game Version",
+          "description": "Select the Minecraft version to run",
+          "placeholder": "Select version"
+        },
         "modpackBeta": {
           "title": "Modpack support is in beta",
           "description": "Installing a modpack is still an experimental feature. Some modpacks may fail to install correctly or behave unexpectedly. Please report any issues you run into."
