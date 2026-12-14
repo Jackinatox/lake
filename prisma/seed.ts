@@ -27,6 +27,8 @@ import {
     CONFIG_DUMMY_NUMBER,
     CONFIG_KEY_SUPPORT_EMAIL,
     SUSPENSION_DEFAULT_REASON,
+    FILE_UPLOAD_MAX_SIZE_MB,
+    DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
 } from '../app/GlobalConstants';
 import { FAQ_SEED } from './faqSeed';
 
@@ -356,6 +358,13 @@ async function main() {
                 string: 'support@scyed.com',
                 note: 'Support email address',
                 category: 'Global Config',
+            },
+            {
+                key: FILE_UPLOAD_MAX_SIZE_MB,
+                type: 'NUMBER',
+                number: DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
+                note: 'Maximum single file size in MB allowed for browser uploads in the File Manager (should match Pterodactyl Wings upload_limit)',
+                category: 'File Manager',
             },
         ],
         skipDuplicates: true,
