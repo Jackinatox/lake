@@ -1430,8 +1430,10 @@
       },
       "ftpPassword": {
         "dialogTitle": "FTP-Passwort ändern",
+        "dialogTitleChanged": "FTP-Passwort geändert",
         "dialogDescriptionSet": "Gib ein neues Passwort ein oder lasse die Felder leer, damit wir eines für Dich generieren.",
         "dialogDescriptionResult": "Kopiere das neue Passwort, bevor Du dieses Fenster schließt.",
+        "dialogDescriptionChanged": "Dein FTP-Passwort wurde erfolgreich geändert. Du kannst es ab sofort bei der Verbindung über FTP/SFTP verwenden.",
         "newPasswordLabel": "Neues Passwort",
         "confirmPasswordLabel": "Passwort bestätigen",
         "copyButton": "Kopieren",
@@ -1439,7 +1441,7 @@
         "doneButton": "Fertig",
         "setPasswordButton": "Passwort setzen",
         "generatePasswordButton": "Passwort generieren",
-        "warningText": "Dieses Passwort wird nur einmal angezeigt. Bewahre es an einem sicheren Ort auf, bevor Du den Dialog schließt.",
+        "warningText": "Nachdem Du diesen Dialog geschlossen hast, kann das generierte Passwort nicht erneut angezeigt werden. Bei Bedarf kannst Du jederzeit ein neues Passwort generieren.",
         "errors": {
           "passwordMismatch": "Passwörter stimmen nicht überein.",
           "passwordTooShort": "Passwort muss mindestens {min} Zeichen lang sein.",
@@ -1449,7 +1451,8 @@
           "passwordCopied": "Passwort kopiert",
           "passwordCopiedDescription": "Füge es in Deinen FTP-Client ein, um Dich anzumelden.",
           "passwordUpdated": "FTP-Passwort aktualisiert",
-          "passwordUpdatedDescription": "Verwende das folgende Passwort bei der Verbindung über SFTP.",
+          "passwordUpdatedDescription": "Dein neues Passwort ist ab sofort für Verbindungen über FTP/SFTP aktiv.",
+          "passwordUpdatedGeneratedDescription": "Verwende das folgende Passwort bei der Verbindung über SFTP.",
           "updateFailed": "Passwort konnte nicht aktualisiert werden",
           "copyFailed": "Passwort konnte nicht kopiert werden"
         }

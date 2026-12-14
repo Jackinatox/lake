@@ -1418,8 +1418,10 @@
       },
       "ftpPassword": {
         "dialogTitle": "Change FTP password",
+        "dialogTitleChanged": "FTP password changed",
         "dialogDescriptionSet": "Enter a new password or leave the fields blank to let us generate one for you.",
         "dialogDescriptionResult": "Copy the new password before closing this window.",
+        "dialogDescriptionChanged": "Your FTP password has been updated. You can now use it when connecting via FTP/SFTP.",
         "newPasswordLabel": "New password",
         "confirmPasswordLabel": "Confirm password",
         "copyButton": "Copy",
@@ -1427,7 +1429,7 @@
         "doneButton": "Done",
         "setPasswordButton": "Set password",
         "generatePasswordButton": "Generate password",
-        "warningText": "This password is only shown once. Store it somewhere safe before closing the dialog.",
+        "warningText": "Once you close this dialog, the generated password cannot be displayed again. You can always generate a new one if needed.",
         "errors": {
           "passwordMismatch": "Passwords do not match.",
           "passwordTooShort": "Password must be at least {min} characters.",
@@ -1437,7 +1439,8 @@
           "passwordCopied": "Password copied",
           "passwordCopiedDescription": "Paste it into your FTP client to sign in.",
           "passwordUpdated": "FTP password updated",
-          "passwordUpdatedDescription": "Use the password below when connecting via SFTP.",
+          "passwordUpdatedDescription": "Your new password is now active for FTP/SFTP connections.",
+          "passwordUpdatedGeneratedDescription": "Use the password below when connecting via SFTP.",
           "updateFailed": "Unable to update password",
           "copyFailed": "Unable to copy password"
         }
