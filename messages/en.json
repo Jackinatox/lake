@@ -1667,6 +1667,15 @@
       "willExtendTo": "New expiry date: {date}",
       "button": "Extend for Free",
       "extending": "Extending...",
+      "cooldownButton": "Available in {time}",
+      "cooldownHint": "{hours, plural, one {You can only extend your server once per hour.} other {You can only extend your server once every # hours.}} Next extension available in {time}.",
+      "cooldownTime": {
+        "hoursMinutes": "{hours}h {minutes}m",
+        "hoursOnly": "{hours}h",
+        "minutesSeconds": "{minutes}m {seconds}s",
+        "minutesOnly": "{minutes}m",
+        "secondsOnly": "{seconds}s"
+      },
       "success": {
         "title": "Server Extended!",
         "description": "Your free server has been extended successfully."
