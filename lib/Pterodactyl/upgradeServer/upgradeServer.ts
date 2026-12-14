@@ -6,10 +6,10 @@ import { createPtClient } from '../ptAdminClient';
 import toggleSuspendGameServer from '../suspendServer/suspendServer';
 
 /**
- * Applies a paid `UPGRADE` order (any up/downgrade and/or extension, see
+ * Applies a paid `UPGRADE` order (upgrade and/or extension) or a free `DOWNGRADE` order (downgrade or rebalance) (see
  * docs/server-upgrade.md): sets the order's CPU/RAM/disk/backups/ports as the server's build in
  * Pterodactyl and takes over its expiry. The price and the usage checks for smaller tiers
- * already happened in `checkoutAction`.
+ * already happened in `checkoutAction` / `changeServerWithRuntimeAction`.
  *
  * @remarks
  * This function does not perform user authentication. Ensure proper authentication
