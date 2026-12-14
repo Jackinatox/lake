@@ -71,7 +71,7 @@
     "deletionWarning": "Wenn die Sperre nicht aufgehoben wird, werden dieser Server und alle darauf gespeicherten Daten am {date} endgültig gelöscht.",
     "processing": "Die Sperre ist abgelaufen. Dein Server wird gerade freigeschaltet — das kann ein paar Minuten dauern.",
     "processingDeletion": "Die Sperre ist abgelaufen. Dieser Server und alle darauf gespeicherten Daten werden gerade gelöscht.",
-    "appealHint": "Wenn du der Meinung bist, dass die Sperre zu Unrecht erfolgt ist, erstelle bitte ein Support-Ticket und erkläre uns, warum wir deinen Server wieder freischalten sollten.",
+    "appealHint": "Wenn Du der Meinung bist, dass die Sperre zu Unrecht erfolgt ist, erstelle bitte ein Support-Ticket und erkläre uns, warum wir Deinen Server wieder freischalten sollten.",
     "contactSupport": "Support kontaktieren",
     "home": "Zur Startseite",
     "ticketSubject": "Sperrung meines Servers \"{serverName}\""
@@ -92,7 +92,7 @@
     "heroBadge": "Einfaches Game-Hosting",
     "header1": "Gameserver-Hosting",
     "header2": "leicht gemacht",
-    "heroSubtitle": "Starte deinen Gameserver in Sekunden — zuverlässige Hardware und ein übersichtliches Control Panel.",
+    "heroSubtitle": "Starte Deinen Gameserver in Sekunden — zuverlässige Hardware und ein übersichtliches Control Panel.",
     "highlightUptime": "99% Verfügbarkeit",
     "highlightSetup": "Server in unter 60 Sekunden bereit",
     "statUptime": "99,0%",
@@ -125,7 +125,7 @@
     "fileManagerFeature2": "Hochladen & herunterladen",
     "fileManagerFeature3": "Erweiterte Aktionen per FTP",
     "backupTitle": "Zuverlässige Backups",
-    "backupDesc": "Erstelle Backups deines kompletten Gameservers und stelle sie jederzeit wieder her.",
+    "backupDesc": "Erstelle Backups Deines kompletten Gameservers und stelle sie jederzeit wieder her.",
     "backupImageAlt": "Screenshot der Backup-Verwaltung",
     "backupFeature1": "Automatische geplante Backups (bald verfügbar)",
     "backupFeature2": "Ein-Klick-Wiederherstellung",
@@ -162,7 +162,7 @@
     },
     "creationDisabled": {
       "title": "Die Erstellung kostenloser Server pausiert derzeit",
-      "description": "Aktuell vergeben wir keine neuen kostenlosen Server — meistens, weil unsere Free-Tier Kapazität ausgelastet ist oder wir Wartungsarbeiten durchführen. Bestehende kostenlose Server laufen ganz normal weiter. Schau später nochmal vorbei oder wähle einen kostenpflichtigen Tarif, wenn du sofort einen Server brauchst."
+      "description": "Aktuell vergeben wir keine neuen kostenlosen Server — meistens, weil unsere Free-Tier Kapazität ausgelastet ist oder wir Wartungsarbeiten durchführen. Bestehende kostenlose Server laufen ganz normal weiter. Schau später nochmal vorbei oder wähle einen kostenpflichtigen Tarif, wenn Du sofort einen Server brauchst."
     }
   },
   "hardware-config": {
@@ -549,7 +549,7 @@
       },
       "twoFactor": {
         "title": "Zwei-Faktor-Authentifizierung",
-        "subtitle": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+        "subtitle": "Gib den 6-stelligen Code aus Deiner Authenticator-App ein.",
         "codePlaceholder": "000000",
         "codeLabel": "Bestätigungscode",
         "verify": "Bestätigen",
@@ -636,7 +636,7 @@
       "name": "Vollständiger Name",
       "namePlaceholder": "Dein Name",
       "username": "Benutzername",
-      "usernamePlaceholder": "dein Benutzername",
+      "usernamePlaceholder": "Dein Benutzername",
       "email": "E-Mail",
       "emailPlaceholder": "mail@beispiel.de",
       "password": "Passwort",
@@ -685,7 +685,7 @@
       "oauthNotAvailable": {
         "title": "Passwortänderung nicht verfügbar",
         "subtitle": "Du bist mit einem OAuth-Anbieter angemeldet.",
-        "description": "Da Du soziales Login verwendest, wird Dein Passwort von Deinem OAuth-Anbieter verwaltet. Bitte verwalte Dein Passwort über Deine Google- oder Discord-Kontoeinstellungen.",
+        "description": "Auf dieser Seite hast Du kein Passwort, da Deine Anmeldung über einen externen Anbieter erfolgt.",
         "backButton": "Zurück zum Profil"
       }
     }
@@ -804,9 +804,9 @@
       "goToSecurity": "Zur Sicherheit",
       "loginMethods": "Aktive Anmeldemethoden",
       "signOutAllSessions": "Alle anderen Sitzungen beenden",
-      "signOutAllSessionsDescription": "Damit wirst du auf allen anderen Geräten abgemeldet.",
+      "signOutAllSessionsDescription": "Damit wirst Du auf allen anderen Geräten abgemeldet.",
       "signOutAllConfirmTitle": "Alle anderen Sitzungen beenden?",
-      "signOutAllConfirmDescription": "Auf diesem Gerät bleibst du angemeldet.",
+      "signOutAllConfirmDescription": "Auf diesem Gerät bleibst Du angemeldet.",
       "confirm": "Bestätigen",
       "cancel": "Abbrechen",
       "username": "Benutzername",
@@ -822,34 +822,34 @@
     },
     "twoFactor": {
       "title": "Zwei-Faktor-Authentifizierung",
-      "description": "Schütze dein Konto mit einer Authentifizierungs-App.",
+      "description": "Schütze Dein Konto mit einer Authentifizierungs-App.",
       "enabled": "Aktiviert",
       "disabled": "Deaktiviert",
       "enableButton": "2FA aktivieren",
       "disableButton": "2FA deaktivieren",
       "setupTitle": "Zwei-Faktor-Authentifizierung einrichten",
       "setupStep1Title": "QR-Code scannen",
-      "setupStep1Description": "Scanne diesen Code mit deiner Authentifizierungs-App (Google Authenticator, Authy, etc.).",
+      "setupStep1Description": "Scanne diesen Code mit Deiner Authentifizierungs-App (Google Authenticator, Authy, etc.).",
       "manualCode": "Oder gib diesen Code manuell ein:",
       "setupStep2Title": "Setup bestätigen",
-      "setupStep2Description": "Gib den 6-stelligen Code aus deiner Authentifizierungs-App ein.",
+      "setupStep2Description": "Gib den 6-stelligen Code aus Deiner Authentifizierungs-App ein.",
       "verificationCode": "Bestätigungscode",
       "verificationCodePlaceholder": "000000",
       "verifyButton": "Bestätigen & Aktivieren",
       "backupCodesTitle": "Sicherheitscodes speichern",
-      "backupCodesDescription": "Bewahre diese Codes sicher auf. Jeder Code kann einmalig verwendet werden, falls du keinen Zugriff auf deine Authenticator-App hast.",
+      "backupCodesDescription": "Bewahre diese Codes sicher auf. Jeder Code kann einmalig verwendet werden, falls Du keinen Zugriff auf Deine Authenticator-App hast.",
       "copyBackupCodes": "Codes kopieren",
       "copied": "Kopiert!",
       "savedConfirm": "Ich habe meine Sicherheitscodes gespeichert",
       "disableTitle": "Zwei-Faktor-Authentifizierung deaktivieren",
-      "disableDescription": "Gib dein Passwort ein, um die 2FA zu deaktivieren.",
+      "disableDescription": "Gib Dein Passwort ein, um die 2FA zu deaktivieren.",
       "disablePassword": "Passwort",
       "disablePasswordPlaceholder": "Dein aktuelles Passwort",
       "disableConfirm": "2FA deaktivieren",
       "disableCancel": "Abbrechen",
       "setupError": "2FA konnte nicht eingerichtet werden. Bitte versuche es erneut.",
       "verifyError": "Ungültiger Bestätigungscode. Bitte versuche es erneut.",
-      "disableError": "2FA konnte nicht deaktiviert werden. Bitte überprüfe dein Passwort.",
+      "disableError": "2FA konnte nicht deaktiviert werden. Bitte überprüfe Dein Passwort.",
       "enabledSuccess": "Zwei-Faktor-Authentifizierung wurde aktiviert.",
       "disabledSuccess": "Zwei-Faktor-Authentifizierung wurde deaktiviert.",
       "close": "Schließen",
@@ -858,20 +858,20 @@
       "notEnabledMessage": "Es ist keine Authentifizierungsmethode konfiguriert.",
       "password": "Passwort",
       "passwordPlaceholder": "Dein aktuelles Passwort",
-      "passwordStepDescription": "Bestätige dein Passwort, um die Einrichtung der Zwei-Faktor-Authentifizierung zu starten.",
+      "passwordStepDescription": "Bestätige Dein Passwort, um die Einrichtung der Zwei-Faktor-Authentifizierung zu starten.",
       "continueButton": "Weiter",
-      "oauthBlockedMessage": "Du bist über {provider} angemeldet. Die Zwei-Faktor-Authentifizierung ist nur für E-Mail/Passwort-Konten verfügbar – melde dich mit E-Mail und Passwort an, um sie zu verwalten."
+      "oauthBlockedMessage": "Du bist über {provider} angemeldet. Die Zwei-Faktor-Authentifizierung ist nur für E-Mail/Passwort-Konten verfügbar – melde Dich mit E-Mail und Passwort an, um sie zu verwalten."
     },
     "sessions": {
       "title": "Aktive Sitzungen",
-      "description": "Verwalte alle Geräte, die aktuell mit deinem Konto verbunden sind.",
+      "description": "Verwalte alle Geräte, die aktuell mit Deinem Konto verbunden sind.",
       "currentSession": "Aktuell",
       "revokeButton": "Beenden",
       "revokeAllButton": "Alle anderen Sitzungen beenden",
       "revokeConfirmTitle": "Diese Sitzung beenden?",
       "revokeConfirmDescription": "Das Gerät dieser Sitzung wird abgemeldet.",
       "revokeAllConfirmTitle": "Alle anderen Sitzungen beenden?",
-      "revokeAllConfirmDescription": "Alle anderen Geräte werden abgemeldet. Auf diesem Gerät bleibst du angemeldet.",
+      "revokeAllConfirmDescription": "Alle anderen Geräte werden abgemeldet. Auf diesem Gerät bleibst Du angemeldet.",
       "confirm": "Bestätigen",
       "cancel": "Abbrechen",
       "noOtherSessions": "Keine anderen aktiven Sitzungen.",
@@ -1276,25 +1276,25 @@
       "satisfactory": {
         "map": {
           "title": "Interaktive Karte",
-          "description": "Sieh dir deine Fabrik auf der interaktiven Karte von satisfactory-calculator.com an. Sie lädt immer den neuesten Spielstand dieses Servers.",
+          "description": "Sieh Dir Deine Fabrik auf der interaktiven Karte von satisfactory-calculator.com an. Sie lädt immer den neuesten Spielstand dieses Servers.",
           "refresh": "Nach neuerem Spielstand suchen",
           "latestSave": "Neuester Spielstand",
           "savedAt": "Gespeichert {time} · {size}",
           "noSaveTitle": "Noch kein Spielstand",
-          "noSaveDescription": "Starte den Server, erstelle eine Sitzung und warte auf das erste Autosave. Danach kannst du es auf der Karte öffnen.",
+          "noSaveDescription": "Starte den Server, erstelle eine Sitzung und warte auf das erste Autosave. Danach kannst Du es auf der Karte öffnen.",
           "loadFailed": "Der Speicherordner konnte nicht gelesen werden. Versuche es gleich noch einmal.",
           "openLatest": "Neuesten Spielstand öffnen",
-          "latestHint": "Dieser Link lädt immer den neuesten Spielstand. Wenn du die Karte später neu lädst, siehst du deinen aktuellen Fortschritt.",
+          "latestHint": "Dieser Link lädt immer den neuesten Spielstand. Wenn Du die Karte später neu lädst, siehst Du Deinen aktuellen Fortschritt.",
           "allSaves": "Alle Spielstände ({count})",
           "openSave": "Öffnen",
           "openSaveLabel": "{name} in der interaktiven Karte öffnen",
-          "linkHint": "Öffnet satisfactory-calculator.com, eine unabhängige Seite, in einem neuen Tab. Diese Links gelten 24 Stunden. Einen dauerhaften Link für deine Mitspieler findest du unten unter „Mit deinen Mitspielern teilen“.",
+          "linkHint": "Öffnet satisfactory-calculator.com, eine unabhängige Seite, in einem neuen Tab. Diese Links gelten 24 Stunden. Einen dauerhaften Link für Deine Mitspieler findest Du unten unter „Mit Deinen Mitspielern teilen“.",
           "openFailedTitle": "Karte konnte nicht geöffnet werden",
           "openFailedDescription": "Bitte versuche es gleich noch einmal."
         },
         "share": {
-          "title": "Mit deinen Mitspielern teilen",
-          "description": "Ein Link für alle auf deinem Server. Er öffnet die interaktive Karte mit dem neuesten Spielstand, braucht kein Konto und funktioniert, bis du ihn ausschaltest.",
+          "title": "Mit Deinen Mitspielern teilen",
+          "description": "Ein Link für alle auf Deinem Server. Er öffnet die interaktive Karte mit dem neuesten Spielstand, braucht kein Konto und funktioniert, bis Du ihn ausschaltest.",
           "enabledLabel": "Link zum Teilen aktiviert",
           "linkLabel": "Link zum Teilen",
           "copy": "Kopieren",
@@ -1304,13 +1304,13 @@
           "neverUsed": "Noch nicht geöffnet",
           "regenerate": "Neuen Link erstellen",
           "regenerateTitle": "Neuen Link erstellen?",
-          "regenerateDescription": "Der aktuelle Link funktioniert sofort nicht mehr. Alle, mit denen du ihn geteilt hast, brauchen den neuen.",
+          "regenerateDescription": "Der aktuelle Link funktioniert sofort nicht mehr. Alle, mit denen Du ihn geteilt hast, brauchen den neuen.",
           "regenerateConfirm": "Neuen Link erstellen",
           "cancel": "Abbrechen",
           "loadFailed": "Der Link zum Teilen konnte nicht geladen werden. Versuche es gleich noch einmal.",
           "actionFailedTitle": "Der Link konnte nicht geändert werden",
           "actionFailedDescription": "Bitte versuche es gleich noch einmal.",
-          "warning": "Jeder mit diesem Link kann deinen neuesten Spielstand herunterladen. Wenn er an die falschen Leute gelangt, erstelle einen neuen Link oder schalte ihn aus."
+          "warning": "Jeder mit diesem Link kann Deinen neuesten Spielstand herunterladen. Wenn er an die falschen Leute gelangt, erstelle einen neuen Link oder schalte ihn aus."
         }
       }
     },
@@ -1632,7 +1632,7 @@
       },
       "startupCommand": {
         "label": "Startbefehl",
-        "description": "Passe den Startbefehl für deinen Server an.",
+        "description": "Passe den Startbefehl für Deinen Server an.",
         "save": "Speichern",
         "saving": "Speichert...",
         "saveFailed": "Startbefehl konnte nicht gespeichert werden",
@@ -1644,7 +1644,7 @@
         "variablesHint": {
           "label": "Wie Variablen funktionieren",
           "title": "Variablen im Startbefehl",
-          "description": "Abschnitte in der Form '{{VARIABLE}}' sind Variablen. Sie werden kurz vor dem Serverstart durch die echten Werte ersetzt (z. B. Arbeitsspeicher oder die Server-Jar), sodass der Befehl portabel bleibt, statt diese Werte fest einzutragen. Lass die Variabeln so, du kannst nicht mehr RAM bekommen wenn du es dort änderst :)",
+          "description": "Abschnitte in der Form '{{VARIABLE}}' sind Variablen. Sie werden kurz vor dem Serverstart durch die echten Werte ersetzt (z. B. Arbeitsspeicher oder die Server-Jar), sodass der Befehl portabel bleibt, statt diese Werte fest einzutragen. Lass die Variablen so, Du kannst nicht mehr RAM bekommen, wenn Du es dort änderst :)",
           "filledLabel": "Löst aktuell auf zu"
         }
       }
@@ -2001,7 +2001,7 @@
     "hero": {
       "badge": "Preise",
       "title": "Faire, transparente Preise",
-      "subtitle": "Du wählst eine Performance Gruppe, das bestimmt die Basis Performance, damit läuft der Server flüssiger. Dann wählst du CPU und RAM nach Anforderungen von deinem Spiel. Zum Schluss noch die Ressourcen, wie viel Speicherplatz, Backups und Ports du brauchst."
+      "subtitle": "Du wählst eine Performance Gruppe, das bestimmt die Basis Performance, damit läuft der Server flüssiger. Dann wählst Du CPU und RAM nach Anforderungen von Deinem Spiel. Zum Schluss noch die Ressourcen, wie viel Speicherplatz, Backups und Ports Du brauchst."
     },
     "highlights": {
       "noSubscription": "Kein Abo",
@@ -2162,7 +2162,7 @@
   },
   "contact": {
     "title": "Kontakt",
-    "description": "Hast du eine Frage, einen Vorschlag oder möchtest uns einfach erreichen? Schreib uns eine E-Mail und wir melden uns bei dir."
+    "description": "Hast Du eine Frage, einen Vorschlag oder möchtest uns einfach erreichen? Schreib uns eine E-Mail und wir melden uns bei Dir."
   },
   "supportTickets": {
     "landing": {
@@ -2355,7 +2355,7 @@
     "title": "Interaktive Karte",
     "invalid": {
       "title": "Diesen Karten-Link gibt es nicht",
-      "description": "Prüfe, ob du den ganzen Link kopiert hast, oder frag den Serverbesitzer nach einem neuen."
+      "description": "Prüfe, ob Du den ganzen Link kopiert hast, oder frag den Serverbesitzer nach einem neuen."
     },
     "disabled": {
       "title": "Dieser Karten-Link ist ausgeschaltet",

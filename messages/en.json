@@ -673,7 +673,7 @@
       "oauthNotAvailable": {
         "title": "Password Change Not Available",
         "subtitle": "You are logged in with an OAuth provider.",
-        "description": "Since you're using social login, your password is managed by your OAuth provider. Please manage your password through your Google or Discord account settings.",
+        "description": "You don't have a password on this site because you sign in through an external provider.",
         "backButton": "Back to Profile"
       }
     }
