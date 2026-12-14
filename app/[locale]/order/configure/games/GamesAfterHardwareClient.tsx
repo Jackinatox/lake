@@ -46,6 +46,7 @@ export default function GamesAfterHardwareClient({
     const days = Math.max(1, Math.round(parseFiniteNumber(searchParams.get('days'), 30)));
     const pf = parsePositiveInt(searchParams.get('pf'));
     const tierId = parsePositiveInt(searchParams.get('tier'));
+    const cameFromPricing = searchParams.get('from') === 'pricing';
 
     const selectedTier = tierId ? (resourceTiers.find((t) => t.id === tierId) ?? null) : null;
 
@@ -81,7 +82,12 @@ export default function GamesAfterHardwareClient({
                 <div className="w-full max-w-7xl mx-auto">
                     <div className="flex items-center gap-2 sm:gap-3">
                         <Button variant="ghost" size="icon" asChild className="shrink-0 -ml-2.5">
-                            <Link href={`/order/configure?${hwParamsStr}`} aria-label={t('back')}>
+                            <Link
+                                href={
+                                    cameFromPricing ? '/pricing' : `/order/configure?${hwParamsStr}`
+                                }
+                                aria-label={t('back')}
+                            >
                                 <ArrowLeft className="h-4 w-4" />
                             </Link>
                         </Button>

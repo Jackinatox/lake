@@ -2,7 +2,9 @@ import 'server-only';
 
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
-import upgradeGameServer from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
+import upgradeGameServer, {
+    type UpgradePreviousState,
+} from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
 import type { GameServerOrder } from '@/app/client/generated/browser';
 
 /** Delays between attempts: a short Pterodactyl hiccup is over after a few seconds. */
@@ -18,11 +20,12 @@ const PAID_STATUSES = ['PAID', 'PARTIALLY_REFUNDED'] as const;
  * `provisioningStatus: FAILED`, which the admin gameserver panel lists as "Upgrade failed"
  * (`retryFailedUpgradeOrder`). See docs/server-upgrade.md.
  */
-export async function applyUpgradeOrderWithRetry(order: GameServerOrder): Promise<void> {
+export async function applyUpgradeOrderWithRetry(
+    order: GameServerOrder,
+): Promise<UpgradePreviousState> {
     for (let attempt = 0; ; attempt++) {
         try {
-            await upgradeGameServer(order);
-            return;
+            return await upgradeGameServer(order);
         } catch (error) {
             const delay = RETRY_DELAYS_MS[attempt];
             if (delay === undefined) throw error;
