@@ -819,16 +819,9 @@
       "refundedAmount": "Erstattet",
       "totalRefunded": "Gesamt erstattet",
       "withdrawn": "Widerrufen",
-      "supportRequired": "Diesen Widerruf übernimmt unser Support.",
-      "supportReason": {
-        "FREE_CHANGE": "Du hast den Server nach dieser Bestellung kostenlos geändert (Downgrade oder Umverteilung). Deshalb können wir den Widerruf nicht automatisch abwickeln.",
-        "PAID_ORDER": "Für diesen Server gibt es eine spätere Bestellung, z. B. ein Upgrade oder eine Verlängerung. Deshalb können wir den Widerruf nicht automatisch abwickeln."
-      },
-      "supportPrefilledEligible": "Dein Widerrufsrecht bleibt bestehen. Klicke auf „Support kontaktieren“ und sende die Anfrage ab: Kategorie, Server und Text sind bereits ausgefüllt.",
-      "supportPrefilled": "Klicke auf „Support kontaktieren“ und sende die Anfrage ab: Kategorie, Server und Text sind bereits ausgefüllt.",
-      "ticketMessage": "Hiermit widerrufe ich die Bestellung {order}. Für den Server gibt es eine spätere Bestellung, daher ist kein automatischer Widerruf möglich.",
-      "ticketMessageFreeChange": "Hiermit widerrufe ich die Bestellung {order}. Der Server wurde nach der Bestellung kostenlos geändert, daher ist kein automatischer Widerruf möglich.",
-      "openSupportTicket": "Support kontaktieren"
+      "upgradeOrderExists": "Dieser Server wurde seit dem Kauf upgegradet.",
+      "upgradeOrderExistsDetail": "Ein automatischer Widerruf ist nicht möglich, da es nachfolgende Upgrade-Bestellungen für diesen Server gibt. Bitte eröffne ein Support-Ticket, damit wir das individuell klären können.",
+      "openSupportTicket": "Support-Ticket eröffnen"
     },
     "withdrawal": {
       "requestWithdrawal": "Widerruf (§355 BGB)",
@@ -851,9 +844,16 @@
       "errorTitle": "Widerrufsfehler",
       "errorCheckingEligibility": "Widerrufsberechtigung konnte nicht geprüft werden. Bitte versuche es erneut.",
       "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
-      "upgradeOrderExists": "Dieser Server wurde seit dem Kauf upgegradet.",
-      "upgradeOrderExistsDetail": "Ein automatischer Widerruf ist nicht möglich, da es nachfolgende Upgrade-Bestellungen für diesen Server gibt. Bitte eröffne ein Support-Ticket, damit wir das individuell klären können.",
-      "openSupportTicket": "Support-Ticket eröffnen"
+      "supportRequired": "Diesen Widerruf übernimmt unser Support.",
+      "supportReason": {
+        "FREE_CHANGE": "Du hast den Server nach dieser Bestellung kostenlos geändert (Downgrade oder Umverteilung). Deshalb können wir den Widerruf nicht automatisch abwickeln.",
+        "PAID_ORDER": "Für diesen Server gibt es eine spätere Bestellung, z. B. ein Upgrade oder eine Verlängerung. Deshalb können wir den Widerruf nicht automatisch abwickeln."
+      },
+      "supportPrefilledEligible": "Dein Widerrufsrecht bleibt bestehen. Klicke auf „Support kontaktieren“ und sende die Anfrage ab: Kategorie, Server und Text sind bereits ausgefüllt.",
+      "supportPrefilled": "Klicke auf „Support kontaktieren“ und sende die Anfrage ab: Kategorie, Server und Text sind bereits ausgefüllt.",
+      "ticketMessage": "Hiermit widerrufe ich die Bestellung {order}. Für den Server gibt es eine spätere Bestellung, daher ist kein automatischer Widerruf möglich.",
+      "ticketMessageFreeChange": "Hiermit widerrufe ich die Bestellung {order}. Der Server wurde nach der Bestellung kostenlos geändert, daher ist kein automatischer Widerruf möglich.",
+      "openSupportTicket": "Support kontaktieren"
     },
     "downgradeRunsUntil": "läuft bis {date}"
   },

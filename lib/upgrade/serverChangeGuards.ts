@@ -11,6 +11,9 @@ import {
 import { stripe } from '@/lib/stripe';
 import { needsManualRetry, STALE_CHANGE_MS } from './staleChange';
 
+/** Time the webhook gets to revert the server after it marked the refund as succeeded. */
+const REFUND_REVERT_MS = 60 * 1000;
+
 export type UnappliedOrderError = 'PREVIOUS_UPGRADE_PENDING' | 'PREVIOUS_UPGRADE_FAILED';
 export type ServerChangeBlock = UnappliedOrderError | 'REFUND_PENDING';
 
@@ -30,8 +33,8 @@ export async function lockServerChanges(tx: Prisma.TransactionClient, gameServer
  * - A paid upgrade/free change that is not applied yet (still running, or failed until an admin
  *   retries it) leaves the server row on its old spec/expiry: a new change would be priced from
  *   that and, once applied, overwrite the earlier order.
- * - A withdrawal/refund in flight will revert or suspend the server once Stripe confirms it, which
- *   would undo the new change.
+ * - A withdrawal/refund in flight (or just confirmed) reverts or suspends the server, which would
+ *   undo the new change.
  */
 export async function findServerChangeBlock(
     gameServerId: string,
@@ -55,14 +58,23 @@ export async function findServerChangeBlock(
         await db.refund.findFirst({
             where: {
                 ...orderEndingRefundWhere(),
-                status: 'PENDING',
                 order: { gameServerId },
-                // Without a Stripe id the refund was never created there (the request failed) once
-                // the request itself is over: such a leftover must not block forever.
                 AND: {
                     OR: [
-                        { stripeRefundId: { not: null } },
-                        { createdAt: { gte: new Date(now.getTime() - STALE_CHANGE_MS) } },
+                        // Without a Stripe id the refund was never created there (the request
+                        // failed) once the request itself is over: such a leftover must not
+                        // block forever.
+                        { status: 'PENDING', stripeRefundId: { not: null } },
+                        {
+                            status: 'PENDING',
+                            createdAt: { gte: new Date(now.getTime() - STALE_CHANGE_MS) },
+                        },
+                        // The webhook marks the refund as succeeded first and reverts the server
+                        // after that (`undoRefundedOrder`).
+                        {
+                            status: 'SUCCEEDED',
+                            updatedAt: { gte: new Date(now.getTime() - REFUND_REVERT_MS) },
+                        },
                     ],
                 },
             },

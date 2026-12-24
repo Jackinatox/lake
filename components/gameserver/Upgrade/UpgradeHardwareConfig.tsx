@@ -384,16 +384,19 @@ export function UpgradeHardwareConfig({
                                 </dl>
 
                                 <div className="space-y-2 border-t pt-3">
-                                    {quote.specChanged && quote.status !== 'USE_DOWNGRADE' && (
-                                        <div className="flex justify-between gap-3">
-                                            <span className="text-muted-foreground">
-                                                {t('pricing.adjustUp', { days: remainingDays })}
-                                            </span>
-                                            <span className="tabular-nums">
-                                                <Euro cents={quote.adjustmentCents} />
-                                            </span>
-                                        </div>
-                                    )}
+                                    {/* Nothing to adjust on an expired server */}
+                                    {quote.specChanged &&
+                                        remainingMs > 0 &&
+                                        quote.status !== 'USE_DOWNGRADE' && (
+                                            <div className="flex justify-between gap-3">
+                                                <span className="text-muted-foreground">
+                                                    {t('pricing.adjustUp', { days: remainingDays })}
+                                                </span>
+                                                <span className="tabular-nums">
+                                                    <Euro cents={quote.adjustmentCents} />
+                                                </span>
+                                            </div>
+                                        )}
                                     {days > 0 && (
                                         <div className="flex justify-between gap-3">
                                             <span className="text-muted-foreground">

@@ -75,7 +75,8 @@ change while
 - another change is not applied yet: `PREVIOUS_UPGRADE_PENDING`, or `PREVIOUS_UPGRADE_FAILED` when
   it needs an admin (`FAILED`, or still `PENDING` after 10 min, i.e. the process was killed;
   `lib/upgrade/staleChange.ts`, also used by the **Upgrade failed** chip and the manual retry);
-- a withdrawal or server-ending refund is in flight: `REFUND_PENDING`.
+- a withdrawal or server-ending refund is in flight, or was confirmed less than a minute ago (the
+  webhook reverts the server right after that): `REFUND_PENDING`.
 
 The checkout returns `SERVER_CHANGED` if the server or its expiry changed since the quote. The
 manual retry refuses an order whose own `expiresAt` has passed (it would reactivate the server):

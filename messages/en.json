@@ -807,16 +807,9 @@
       "refundedAmount": "Refunded",
       "totalRefunded": "Total refunded",
       "withdrawn": "Withdrawn",
-      "supportRequired": "Our support team handles this withdrawal.",
-      "supportReason": {
-        "FREE_CHANGE": "You changed this server for free after this order (downgrade or rebalance), so we can't process the withdrawal automatically.",
-        "PAID_ORDER": "There is a later order for this server, such as an upgrade or extension, so we can't process the withdrawal automatically."
-      },
-      "supportPrefilledEligible": "Your right of withdrawal still applies. Click \"Contact support\" and send the request: category, server and text are already filled in.",
-      "supportPrefilled": "Click \"Contact support\" and send the request: category, server and text are already filled in.",
-      "ticketMessage": "I hereby withdraw from order {order}. There is a later order for this server, so an automatic withdrawal is not possible.",
-      "ticketMessageFreeChange": "I hereby withdraw from order {order}. The server was changed for free after this order, so an automatic withdrawal is not possible.",
-      "openSupportTicket": "Contact support"
+      "upgradeOrderExists": "This server has been upgraded since the original purchase.",
+      "upgradeOrderExistsDetail": "A self-service withdrawal is not possible because there are subsequent upgrade orders linked to this server. Please open a support ticket so we can handle this individually.",
+      "openSupportTicket": "Open Support Ticket"
     },
     "withdrawal": {
       "requestWithdrawal": "Withdraw (Widerruf)",
@@ -839,9 +832,16 @@
       "errorTitle": "Withdrawal Error",
       "errorCheckingEligibility": "Could not check withdrawal eligibility. Please try again.",
       "unexpectedError": "An unexpected error occurred. Please try again.",
-      "upgradeOrderExists": "This server has been upgraded since the original purchase.",
-      "upgradeOrderExistsDetail": "A self-service withdrawal is not possible because there are subsequent upgrade orders linked to this server. Please open a support ticket so we can handle this individually.",
-      "openSupportTicket": "Open Support Ticket"
+      "supportRequired": "Our support team handles this withdrawal.",
+      "supportReason": {
+        "FREE_CHANGE": "You changed this server for free after this order (downgrade or rebalance), so we can't process the withdrawal automatically.",
+        "PAID_ORDER": "There is a later order for this server, such as an upgrade or extension, so we can't process the withdrawal automatically."
+      },
+      "supportPrefilledEligible": "Your right of withdrawal still applies. Click \"Contact support\" and send the request: category, server and text are already filled in.",
+      "supportPrefilled": "Click \"Contact support\" and send the request: category, server and text are already filled in.",
+      "ticketMessage": "I hereby withdraw from order {order}. There is a later order for this server, so an automatic withdrawal is not possible.",
+      "ticketMessageFreeChange": "I hereby withdraw from order {order}. The server was changed for free after this order, so an automatic withdrawal is not possible.",
+      "openSupportTicket": "Contact support"
     },
     "downgradeRunsUntil": "runs until {date}"
   },

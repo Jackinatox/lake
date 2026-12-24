@@ -29,7 +29,7 @@ import { tierBlockers, type ServerUsage, type TierBlocker } from '@/lib/upgrade/
 import type { PerformanceGroup, ResourceTierDisplay } from '@/models/prisma';
 import { Info, RotateCcw } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChangeRow, gib } from './UpgradeHardwareConfig';
 
 interface RuntimeChangeConfigProps {
@@ -75,6 +75,7 @@ export function RuntimeChangeConfig({
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [accepted, setAccepted] = useState(false);
     const [loading, setLoading] = useState(false);
+    const applying = useRef(false);
 
     const blockersByTier = useMemo(
         () =>
@@ -183,6 +184,10 @@ export function RuntimeChangeConfig({
     };
 
     const handleApply = async () => {
+        // A double click fires again before `loading` disables the button: the second request
+        // would be refused and show an error although the change worked.
+        if (applying.current) return;
+        applying.current = true;
         setLoading(true);
         try {
             const result = await changeServerWithRuntimeAction({
@@ -221,6 +226,7 @@ export function RuntimeChangeConfig({
                 variant: 'destructive',
             });
         } finally {
+            applying.current = false;
             setLoading(false);
             closeConfirm();
         }
