@@ -47,10 +47,10 @@ Two scopes are on before any filter is touched: deleted servers are hidden
 (`status != DELETED`, the `scope` piece) and so are suspended ones (the `suspension` piece,
 default `active`). Suspension is deliberately **not** an attention chip — it is a scope with
 its own three-way control, because an admin almost always wants the servers that are not
-quarantined. The "Suspended" KPI tile keeps counting them anyway: it is the one query that
+quarantined. The "Quarantined" KPI tile keeps counting them anyway: it is the one query that
 drops the `suspension` piece (`selection('suspension')`), so it reads the real number in the
 default view and tells you there is something to switch to. It is dropped
-when the status filter explicitly asks for deleted rows (`DELETED` or `ANY`), and when a
+whenever the status checkboxes pick an explicit set (they then say exactly what to show), and when a
 `serverId` or `search` pinpoints a row — finding a deleted server is usually the reason
 such a link was followed.
 
@@ -63,13 +63,13 @@ such a link was followed.
 | `serverId`             | single server — no control of its own, a deep-link target only                                                                                               |
 | `type`                 | `FREE` / `PACKAGE` / `CUSTOM`                                                                                                                                |
 | `locationId`, `gameId` | numeric; a non-numeric value is ignored, not passed to Prisma                                                                                                |
-| `status`               | a `GameServerStatus`, or `ANY` for "incl. deleted"; absent = all but deleted                                                                                 |
+| `status`               | comma-separated `GameServerStatus` list from the checkbox popover (groups "Active": CREATED, CREATION_FAILED, ACTIVE / "Not active": EXPIRED, DELETED — `STATUS_GROUPS`); absent = all but deleted; legacy `ANY` = every status |
 | `attention`            | one `AttentionKey` (see below)                                                                                                                               |
 | `renewal`              | one `RenewalKey` (see below)                                                                                                                                 |
 | `created`              | timespan on `createdAt`: `ALL` / `1d` / `7d` / `30d` / `90d` / `365d`. Absent means `DEFAULT_CREATED_RANGE` (`ALL`), so it is the narrower ranges that need the param |
-| `sort`, `dir`          | `created` (default, i.e. newest booking first) / `expires` / `name` / `price` / `ram` / `cpu`; `desc` default                                                |
+| `sort`, `dir`          | `created` (default, i.e. newest booking first) / `expires` / `name` / `ram` / `cpu`; `desc` default. The Paid column is not sortable (summed from orders)                                                |
 | `page`, `limit`        | `limit` ∈ {25, 50, 100, 200}, default 50                                                                                                                     |
-| `suspension`           | quarantine scope: `active` (default, hides suspended) / `suspended` / `all`. Absent means `active`, so it is the other two that carry the param              |
+| `suspension`           | quarantine scope: `active` (default, hides quarantined) / `suspended` / `all`. Absent means `active`, so it is the other two that carry the param              |
 | `suspended=true`       | legacy alias of `suspension=suspended`, kept for bookmarked links                                                                                            |
 
 `useServerParams` is the single writer: `setParams` patches (and resets `page`),
@@ -140,8 +140,13 @@ Colour rules worth keeping:
 
 One 32px line: status dot, name (+ free marker, suspension, missing-PT-link and error
 badges), owner, game, location, wing, `3t · 3G · 16G` compute, `10b · 2p` backups/ports,
-price, the booking date (`createdAt`, absolute — it is matched against invoices; the
-tooltip adds the time and the relative distance), relative expiry (red overdue / amber
+**Paid** — the total of the server's paid orders (`PAID`, `PARTIALLY_REFUNDED`, `REFUNDED`:
+creation, extensions, upgrades) minus `SUCCEEDED` refunds, loaded for the page's ids in
+`page.tsx` (`ServerPayments`); the tooltip gives the count and the refunded part. It is
+deliberately not `GameServer.price`, which is only the first order's price for whatever
+duration was booked. Then **Created** — the first booking (`createdAt`, absolute — it is
+matched against invoices; the tooltip adds the time, the relative distance and the last
+extension, `lastExtended` counting only when it is later than creation), relative expiry (red overdue / amber
 < 24 h), the `ptServerId` (click to copy — it
 is the id that goes into the panel or a ticket; `—` when the server was never
 provisioned), a logs link, a PT-console link and the actions menu. The expanded panel groups into three columns — **identity** (server id, owner, both PT

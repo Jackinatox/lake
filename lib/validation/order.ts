@@ -1,4 +1,4 @@
-import { RefundServerAction, RefundType, TicketCategory } from '@/app/client/generated/enums';
+import { RefundServerAction, RefundType } from '@/app/client/generated/enums';
 import { FTP_PASSWORD_MAX_LENGTH, FTP_PASSWORD_MIN_LENGTH } from '@/app/GlobalConstants';
 import type { GameConfig } from '@/models/config';
 import {
@@ -242,12 +242,6 @@ export const adminRefundSchema = z.object({
     serverAction: z.nativeEnum(RefundServerAction),
     reason: z.string().trim().max(1_000, 'Reason is too long').optional(),
     internalNote: z.string().trim().max(2_000, 'Internal note is too long').optional(),
-});
-
-export const supportTicketSchema = z.object({
-    subject: optionalStringSchema(120),
-    description: requiredStringSchema('Message', 2_000),
-    category: z.nativeEnum(TicketCategory).optional(),
 });
 
 export const ftpPasswordUpdateSchema = z.object({

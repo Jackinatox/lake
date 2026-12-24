@@ -19,13 +19,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { SUSPENSION_REASON_MIN_LENGTH } from '@/lib/validation/suspension';
@@ -180,9 +173,9 @@ export function SuspendDialog({
         setLoading(false);
 
         toast({
-            title: result.success ? 'Server suspended' : 'Error',
+            title: result.success ? 'Server quarantined' : 'Error',
             description: result.success
-                ? `"${server.name}" is suspended in Pterodactyl and the user has been emailed.`
+                ? `"${server.name}" is quarantined (suspended in Pterodactyl) and the user has been emailed.`
                 : result.error,
             variant: result.success ? 'default' : 'destructive',
         });
@@ -197,7 +190,7 @@ export function SuspendDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Suspend Server</DialogTitle>
+                    <DialogTitle>Quarantine Server</DialogTitle>
                     <DialogDescription>
                         Suspends <strong>{server.name}</strong> in Pterodactyl so it can no longer
                         be accessed, and blocks its dashboard. Files stay on disk.
@@ -205,18 +198,6 @@ export function SuspendDialog({
                 </DialogHeader>
 
                 <div className="space-y-4 py-2">
-                    <div className="space-y-2">
-                        <Label htmlFor="suspension-type">Type (Not yet needed)</Label>
-                        <Select value="QUARANTINE" disabled>
-                            <SelectTrigger id="suspension-type">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="QUARANTINE">Quarantine</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-
                     <div className="space-y-2">
                         <Label htmlFor="suspension-reason">
                             Reason — this is sent to the user verbatim
@@ -237,7 +218,7 @@ export function SuspendDialog({
 
                     <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                            <Label htmlFor="suspension-expires">Suspended until</Label>
+                            <Label htmlFor="suspension-expires">Quarantined until</Label>
                             <span className="text-xs text-muted-foreground">
                                 {suspendedFor === null
                                     ? 'Pick a valid end date.'
@@ -264,7 +245,7 @@ export function SuspendDialog({
                             onCheckedChange={(v) => setDeleteAfterExpiry(!!v)}
                         />
                         <Label htmlFor="suspension-delete" className="font-normal leading-snug">
-                            Delete the server and all of its data when the suspension runs out.
+                            Delete the server and all of its data when the quarantine runs out.
                             Unchecked, it is released again instead.
                         </Label>
                     </div>
@@ -287,7 +268,7 @@ export function SuspendDialog({
                         Cancel
                     </Button>
                     <Button variant="destructive" onClick={handleSubmit} disabled={loading}>
-                        Suspend
+                        Quarantine
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -336,9 +317,9 @@ export function ExtendSuspensionDialog({
         setLoading(false);
 
         toast({
-            title: result.success ? 'Suspension extended' : 'Error',
+            title: result.success ? 'Quarantine extended' : 'Error',
             description: result.success
-                ? `The suspension of "${server.name}" now runs longer. No email was sent.`
+                ? `The quarantine of "${server.name}" now runs longer. No email was sent.`
                 : result.error,
             variant: result.success ? 'default' : 'destructive',
         });
@@ -353,9 +334,9 @@ export function ExtendSuspensionDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Extend Suspension</DialogTitle>
+                    <DialogTitle>Extend Quarantine</DialogTitle>
                     <DialogDescription>
-                        <strong>{server.name}</strong> is currently suspended until{' '}
+                        <strong>{server.name}</strong> is quarantined until{' '}
                         {new Date(suspension.expiresAt).toLocaleString()}.
                     </DialogDescription>
                 </DialogHeader>
@@ -447,7 +428,7 @@ export function LiftSuspensionDialog({
         setLoading(false);
 
         toast({
-            title: result.success ? 'Server unsuspended' : 'Error',
+            title: result.success ? 'Quarantine lifted' : 'Error',
             description: result.success
                 ? `"${server.name}" has been released and the user has been emailed.`
                 : result.error,
@@ -464,7 +445,7 @@ export function LiftSuspensionDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Unsuspend Server</DialogTitle>
+                    <DialogTitle>Lift Quarantine</DialogTitle>
                     <DialogDescription>
                         Releases <strong>{server.name}</strong> and makes its dashboard reachable
                         again.
@@ -496,7 +477,7 @@ export function LiftSuspensionDialog({
                         Cancel
                     </Button>
                     <Button onClick={handleSubmit} disabled={loading}>
-                        Unsuspend
+                        Lift quarantine
                     </Button>
                 </DialogFooter>
             </DialogContent>
