@@ -4,6 +4,7 @@ import { auth } from '@/auth';
 import prisma from '@/lib/prisma';
 
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { getFreeTierConfigCached } from '@/lib/free-tier/config';
 import { logger } from '@/lib/logger';
 import { FREE_TIER_EXTEND_COOLDOWN_HOURS } from '@/app/GlobalConstants';
@@ -108,10 +109,12 @@ export async function extendFreeServer(
 
         // Suspending stopped the process and unsuspending does not start it again.
         if (server.status === 'EXPIRED') {
-            await startOrRestartAfterChange(server.id, {
-                wasExpired: true,
-                restartForNewLimits: false,
-            });
+            after(() =>
+                startOrRestartAfterChange(server.id, {
+                    wasExpired: true,
+                    restartForNewLimits: false,
+                }),
+            );
         }
 
         logger.info('Free server extended successfully', 'FREE_SERVER_EXTEND', {

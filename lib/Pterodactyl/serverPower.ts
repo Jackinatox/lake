@@ -2,12 +2,14 @@ import 'server-only';
 
 import { describeResponse, logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
+import type { GameServerOrder } from '@/app/client/generated/browser';
+import type { UpgradePreviousState } from './upgradeServer/upgradeServer';
 
 type PowerSignal = 'start' | 'restart';
 type ResourceState = 'running' | 'starting' | 'stopping' | 'offline';
 
 const STOPPING_POLL_MS = 2_000;
-const STOPPING_POLL_ATTEMPTS = 8;
+const STOPPING_POLL_ATTEMPTS = 35;
 
 function clientHeaders(ptKey: string) {
     return {
@@ -60,7 +62,8 @@ async function sendSignal(ptServerId: string, ptKey: string, signal: PowerSignal
  *   from it) until it restarts. An offline one is left offline — the user stopped it.
  *
  * Runs with the owner's client key because the application API has no power endpoint. Never
- * throws: the order is already paid and applied, a failed start is only logged.
+ * throws: the order is already paid and applied, a failed start is only logged. Can take over a
+ * minute, so run it in `after()` and only once the change is recorded as done.
  */
 export async function startOrRestartAfterChange(
     gameServerId: string,
@@ -106,4 +109,27 @@ export async function startOrRestartAfterChange(
             details: { ...options, error: error instanceof Error ? error.message : String(error) },
         });
     }
+}
+
+/**
+ * Power step after an applied `UPGRADE` order, see `startOrRestartAfterChange`. `previous` is the
+ * server state `upgradeGameServer` returned.
+ */
+export async function powerAfterUpgrade(
+    order: GameServerOrder,
+    previous: UpgradePreviousState,
+): Promise<void> {
+    // Admin-suspended, or a late manual retry of an order whose own runtime is already over.
+    if (!order.gameServerId || previous.suspensionBlocked || order.expiresAt <= new Date()) return;
+
+    await startOrRestartAfterChange(order.gameServerId, {
+        // `expires` is judged as well as `status`: a retry after a partial success already sees
+        // ACTIVE (the unsuspend wrote it) but still the old expiry.
+        wasExpired: previous.status === 'EXPIRED' || previous.expires <= new Date(),
+        // A server that was suspended can only be running because it was started after the
+        // change (`?start=true`), so it already has the new limits.
+        restartForNewLimits:
+            previous.status !== 'EXPIRED' &&
+            (order.cpuPercent !== previous.cpuPercent || order.ramMB !== previous.ramMB),
+    });
 }

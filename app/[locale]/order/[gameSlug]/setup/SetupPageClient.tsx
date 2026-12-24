@@ -176,14 +176,19 @@ export default function SetupPageClient({
     };
 
     return (
-        <div className="md:-my-4">
+        <div className="-my-2 md:-my-4">
             {/* Header */}
-            <div className="sticky top-16 z-10 bg-background/80 backdrop-blur-md border-b py-4">
-                <div className="w-full px-1 max-w-7xl mx-auto">
+            <div className="sticky top-16 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-4 md:px-8">
+                <div className="w-full max-w-7xl mx-auto">
                     <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
-                            <Button variant="ghost" size="icon" asChild>
-                                <Link href={backHref}>
+                        <div className="flex items-center gap-3 sm:gap-4">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                className="shrink-0 -ml-2.5"
+                                asChild
+                            >
+                                <Link href={backHref} aria-label={t('back')}>
                                     <ArrowLeft className="h-4 w-4" />
                                 </Link>
                             </Button>
@@ -270,7 +275,7 @@ export default function SetupPageClient({
             </div>
 
             {/* Sticky bottom navigation */}
-            <div className="sticky bottom-0 z-10 bg-background/95 backdrop-blur-md border-t p-4">
+            <div className="sticky bottom-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md border-t px-3 py-3 md:px-8 md:py-4">
                 <div className="w-full max-w-7xl mx-auto">
                     {!isLoggedIn && (
                         <div className="flex items-center justify-center gap-2 mb-3 sm:hidden">

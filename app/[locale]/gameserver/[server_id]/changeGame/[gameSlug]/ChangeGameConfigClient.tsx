@@ -14,6 +14,7 @@ import ChangeInfoBox from './ChangeInfoBox';
 import FilesWarning from './FilesWarning';
 import DeleteFilesCheckbox from './DeleteFilesCheckbox';
 import { notifyReinstallStarted } from '@/components/gameserver/serverEvents';
+import { invalidatePTEnv } from '@/hooks/usePTEnv';
 import { Link, useRouter } from '@/i18n/navigation';
 
 interface ChangeGameConfigClientProps {
@@ -55,6 +56,7 @@ export default function ChangeGameConfigClient({
                 title: 'Configuration captured',
                 description: 'Your game has been updated and is installing.',
             });
+            invalidatePTEnv(serverId);
             notifyReinstallStarted(serverId);
             router.push(`/gameserver/${serverId}?start=true`);
         } catch (error) {

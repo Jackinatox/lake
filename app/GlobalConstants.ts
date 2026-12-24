@@ -39,6 +39,10 @@ export const FTP_PASSWORD_MAX_LENGTH = 64;
 export const MAX_EDITABLE_FILE_SIZE = 2 * 1024 * 1024;
 export const MAX_EDITABLE_FILE_SIZE_LABEL = '2 MB';
 
+// File Manager
+export const FILE_UPLOAD_MAX_SIZE_MB = 'file_upload_max_size_mb';
+export const DEFAULT_FILE_UPLOAD_MAX_SIZE_MB = 100;
+
 // Egg Features
 export const EGG_FEATURE_MINECRAFT_EULA = 'Minecraft Eula';
 export const EGG_FEATURE_JAVA_VERSION = 'Java Version';

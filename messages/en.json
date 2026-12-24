@@ -375,7 +375,35 @@
         "range": "Must be between {min} and {max}"
       },
       "minecraft": {
+        "serverSoftwareTab": "Server Software",
         "modpackTab": "Modpack (Beta)",
+        "flavor": {
+          "label": "Game Flavor",
+          "description": "Choose your server software (Paper, Vanilla, Fabric, etc.)",
+          "placeholder": "Select a flavor",
+          "current": "(current)"
+        },
+        "flavors": {
+          "vanilla": "Original Minecraft without mods or plugins",
+          "paper": "Recommended for plugins & best performance",
+          "purpur": "Paper-based with extra configuration options & plugins",
+          "spigot": "Classic plugin server",
+          "bukkit": "Classic plugin server (foundation of Spigot)",
+          "fabric": "Ideal for lightweight, modern mods & performance mods",
+          "forge": "Ideal for classic & large modpacks",
+          "neoforge": "Modern successor to Forge for current modpacks",
+          "quilt": "Fabric-compatible alternative for lightweight mods",
+          "sponge": "Dedicated platform for Sponge plugins & mods",
+          "bungeecord": "Proxy for linking multiple Minecraft servers",
+          "velocity": "Modern, fast proxy for server networks",
+          "waterfall": "Paper-based proxy (successor to BungeeCord)",
+          "folia": "Experimental multithreaded Paper fork for very large servers"
+        },
+        "version": {
+          "label": "Game Version",
+          "description": "Select the Minecraft version to run",
+          "placeholder": "Select version"
+        },
         "modpackBeta": {
           "title": "Modpack support is in beta",
           "description": "Installing a modpack is still an experimental feature. Some modpacks may fail to install correctly or behave unexpectedly. Please report any issues you run into."
@@ -548,7 +576,10 @@
         "resetting": "Resetting..."
       },
       "success": {
-        "reset": "Your password has been updated. You can now log in."
+        "title": "Password updated",
+        "reset": "Your password has been updated. You can now log in.",
+        "redirecting": "Redirecting you to the login page...",
+        "goToLogin": "Go to login"
       },
       "errors": {
         "tokenMissing": "The reset token is missing. Please use the link from your email.",
@@ -643,7 +674,7 @@
       "oauthNotAvailable": {
         "title": "Password Change Not Available",
         "subtitle": "You are logged in with an OAuth provider.",
-        "description": "Since you're using social login, your password is managed by your OAuth provider. Please manage your password through your Google or Discord account settings.",
+        "description": "You don't have a password on this site because you sign in through an external provider.",
         "backButton": "Back to Profile"
       }
     }
@@ -1366,7 +1397,7 @@
       },
       "dropZone": {
         "title": "Drop files here",
-        "description": "Upload one or more files to the current directory. Folders are not accepted here.",
+        "description": "Upload one or more files (up to {maxSize} MB each) to the current directory. Folders are not accepted here.",
         "filesOnlyBadge": "Files only",
         "rejectTitle": "Folders are not supported here",
         "rejectDescription": "Use FTP/SFTP access for folder uploads.",
@@ -1388,8 +1419,10 @@
       },
       "ftpPassword": {
         "dialogTitle": "Change FTP password",
+        "dialogTitleChanged": "FTP password changed",
         "dialogDescriptionSet": "Enter a new password or leave the fields blank to let us generate one for you.",
         "dialogDescriptionResult": "Copy the new password before closing this window.",
+        "dialogDescriptionChanged": "Your FTP password has been updated. You can now use it when connecting via FTP/SFTP.",
         "newPasswordLabel": "New password",
         "confirmPasswordLabel": "Confirm password",
         "copyButton": "Copy",
@@ -1397,7 +1430,7 @@
         "doneButton": "Done",
         "setPasswordButton": "Set password",
         "generatePasswordButton": "Generate password",
-        "warningText": "This password is only shown once. Store it somewhere safe before closing the dialog.",
+        "warningText": "Once you close this dialog, the generated password cannot be displayed again. You can always generate a new one if needed.",
         "errors": {
           "passwordMismatch": "Passwords do not match.",
           "passwordTooShort": "Password must be at least {min} characters.",
@@ -1407,7 +1440,8 @@
           "passwordCopied": "Password copied",
           "passwordCopiedDescription": "Paste it into your FTP client to sign in.",
           "passwordUpdated": "FTP password updated",
-          "passwordUpdatedDescription": "Use the password below when connecting via SFTP.",
+          "passwordUpdatedDescription": "Your new password is now active for FTP/SFTP connections.",
+          "passwordUpdatedGeneratedDescription": "Use the password below when connecting via SFTP.",
           "updateFailed": "Unable to update password",
           "copyFailed": "Unable to copy password"
         }
@@ -1417,6 +1451,12 @@
         "dialogDescription": "Files will be uploaded to {directory}",
         "selectFilesText": "Select from your device.",
         "chooseFilesButton": "Choose files",
+        "maxFileSizeInfo": "Maximum file size: {maxSize} MB per file.",
+        "sftpHint": "For larger files, please use SFTP (see FTP access details on the file manager page).",
+        "fileTooLargeTitle": "File too large",
+        "filesTooLargeTitle": "Files too large",
+        "fileTooLargeSingleDescription": "\"{fileName}\" ({fileSize}) exceeds the maximum upload size of {maxSize} MB and was not added.",
+        "fileTooLargeMultipleDescription": "{count} files exceed the maximum upload size of {maxSize} MB and were not added.",
         "selectedFilesLabel": "Selected files:",
         "totalLabel": "Total: {size}",
         "selectionLimitedMessage": "Only the first {maxFiles} files were selected. {omittedCount} file(s) were ignored.",
@@ -1506,6 +1546,14 @@
         "uploadCancelledDescription": "The active upload was stopped.",
         "uploadFailed": "Upload failed",
         "unableToUpload": "Unable to upload",
+        "uploadFileTooLarge": "File too large to upload",
+        "uploadFilesTooLarge": "Files too large to upload",
+        "uploadFileTooLargeSingleDescription": "\"{fileName}\" ({fileSize}) exceeds the {maxSize} MB limit. Please use SFTP to upload larger files.",
+        "uploadFileTooLargeMultipleDescription": "{count} files exceed the {maxSize} MB limit and were rejected. Please use SFTP to upload larger files.",
+        "uploadServerFileTooLargeDescription": "The upload exceeds the maximum allowed size of {maxSize} MB. Please use SFTP to upload larger files.",
+        "uploadBadRequestDescription": "The server rejected the upload (HTTP 400). Files larger than {maxSize} MB cannot be uploaded in the browser — please use SFTP instead.",
+        "uploadFailedWithStatus": "Upload failed with server error (HTTP {status}).",
+        "uploadNetworkErrorDescription": "Upload failed due to a network or server error. If you are uploading files larger than {maxSize} MB, please use SFTP.",
         "folderDropRejected": "Folder upload needs FTP/SFTP",
         "folderDropRejectedDescription": "The browser file manager only accepts individual files. Use the FTP/SFTP access details for complete folders."
       }
@@ -1620,6 +1668,15 @@
       "willExtendTo": "New expiry date: {date}",
       "button": "Extend for Free",
       "extending": "Extending...",
+      "cooldownButton": "Available in {time}",
+      "cooldownHint": "{hours, plural, one {You can only extend your server once per hour.} other {You can only extend your server once every # hours.}} Next extension available in {time}.",
+      "cooldownTime": {
+        "hoursMinutes": "{hours}h {minutes}m",
+        "hoursOnly": "{hours}h",
+        "minutesSeconds": "{minutes}m {seconds}s",
+        "minutesOnly": "{minutes}m",
+        "secondsOnly": "{seconds}s"
+      },
       "success": {
         "title": "Server Extended!",
         "description": "Your free server has been extended successfully."

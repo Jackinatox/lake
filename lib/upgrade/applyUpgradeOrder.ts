@@ -1,9 +1,13 @@
 import 'server-only';
 
 import { logger } from '@/lib/logger';
+import { powerAfterUpgrade } from '@/lib/Pterodactyl/serverPower';
 import prisma from '@/lib/prisma';
-import upgradeGameServer from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
+import upgradeGameServer, {
+    type UpgradePreviousState,
+} from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
 import type { GameServerOrder } from '@/app/client/generated/browser';
+import { after } from 'next/server';
 
 /** Delays between attempts: a short Pterodactyl hiccup is over after a few seconds. */
 const RETRY_DELAYS_MS = [5_000, 30_000];
@@ -18,11 +22,12 @@ const PAID_STATUSES = ['PAID', 'PARTIALLY_REFUNDED'] as const;
  * `provisioningStatus: FAILED`, which the admin gameserver panel lists as "Upgrade failed"
  * (`retryFailedUpgradeOrder`). See docs/server-upgrade.md.
  */
-export async function applyUpgradeOrderWithRetry(order: GameServerOrder): Promise<void> {
+export async function applyUpgradeOrderWithRetry(
+    order: GameServerOrder,
+): Promise<UpgradePreviousState> {
     for (let attempt = 0; ; attempt++) {
         try {
-            await upgradeGameServer(order);
-            return;
+            return await upgradeGameServer(order);
         } catch (error) {
             const delay = RETRY_DELAYS_MS[attempt];
             if (delay === undefined) throw error;
@@ -80,8 +85,9 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
         };
     }
 
+    let previous: UpgradePreviousState;
     try {
-        await upgradeGameServer(order);
+        previous = await upgradeGameServer(order);
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         await prisma.gameServerOrder.update({
@@ -95,6 +101,7 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
         where: { id: order.id },
         data: { provisioningStatus: 'SUBMITTED', errorText: null },
     });
+    after(() => powerAfterUpgrade(order, previous));
     logger.info('Failed upgrade applied by manual retry', 'PAYMENT', {
         userId: order.userId,
         gameServerId: order.gameServerId,

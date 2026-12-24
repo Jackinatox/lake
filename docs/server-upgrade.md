@@ -51,18 +51,21 @@ the disk usage can lag a few minutes. CPU/RAM bounds come from the location
    `expiresAt` to the `GameServer`. The build is set before unsuspending, so a failed PATCH
    never leaves an expired server running.
    `applyUpgradeOrderWithRetry` (`lib/upgrade/applyUpgradeOrder.ts`) runs it up to 3 times
-   (5 s / 30 s apart; it is idempotent). Only then is `provisioningStatus` set: `SUBMITTED`, or
+   (5 s / 30 s apart; it is idempotent). Only then is `provisioningStatus` set: `SUBMITTED`
+   (followed by a Telegram payment notification via `sendServerUpgradeNotification`), or
    `FAILED` + `errorText` + a `fatal` log. The checkout return page (`ServerReadyPoller`) waits
    while a paid `UPGRADE` is still `PENDING` and shows the error on `FAILED`. A failed order shows
    up as the **Upgrade failed** attention chip in `/admin/gameservers`. "Retry failed upgrade"
    in the row's actions menu (`retryFailedUpgradeOrder`) applies it again, but refuses if
    another paid order on the server came after it, because applying it would roll that order back.
    **Power after applying:** suspending makes Wings stop the process and unsuspending does
-   *not* start it, so `upgradeGameServer` ends with `startOrRestartAfterChange`
-   (`lib/Pterodactyl/serverPower.ts`, owner's `ptKey`, never throws): an expired server is
+   *not* start it, so the webhook and the manual retry call `powerAfterUpgrade`
+   (`lib/Pterodactyl/serverPower.ts`, owner's `ptKey`, never throws) after the order is
+   `SUBMITTED`, because it can wait over a minute for a stopping server: an expired server is
    started, a running/starting one is restarted when CPU or RAM changed (so the new limits and
    the Java heap apply), an offline non-expired one is left alone. Skipped while an admin
-   suspension blocks the unsuspend. `extendFreeServer` uses the same helper for an expired
+   suspension blocks the unsuspend or when the order's own expiry has passed. If an expired
+   server cannot be unsuspended, the attempt fails and is retried. `extendFreeServer` uses the same helper for an expired
    server. The `?start=true` redirect from the return page stays as a fallback (it only starts
    an offline server). `UpgradeHardwareConfig` warns about the restart (`upgrade.pricing.restartWarning`)
    when CPU/RAM change on a non-expired server.
