@@ -14,7 +14,9 @@ import {
     appliedActiveOrderWhere,
     isActivePaidOrder,
     isAppliedActiveOrder,
+    isOpenPaidOrder,
     isOrderEndingRefund,
+    openPaidOrderWhere,
 } from './activeOrders';
 import { calculateWithdrawalEligibility } from './refundLogic';
 
@@ -147,6 +149,11 @@ function expectActiveMatch(order: TestOrder, expectedActive: boolean, expectedAp
     expect(isAppliedActiveOrder(order)).toBe(expectedApplied);
 }
 
+function expectOpenMatch(order: TestOrder, expectedOpen: boolean) {
+    expect(matchesOrderWhere(order, openPaidOrderWhere())).toBe(expectedOpen);
+    expect(isOpenPaidOrder(order)).toBe(expectedOpen);
+}
+
 describe('activeOrders predicates & C-1 exploit prevention', () => {
     it('prevents the free maxed-out server exploit when reverting after a pro-rata withdrawal', () => {
         const now = Date.now();
@@ -208,7 +215,7 @@ describe('activeOrders predicates & C-1 exploit prevention', () => {
         expect(previousForOrder3?.ramMB).toBe(1024);
     });
 
-    it('unblocks hasLaterPaidOrders and retryFailedUpgradeOrder when a later order is withdrawn pro-rata', () => {
+    it('keeps a later order active while its withdrawal is pending and frees it once it succeeded', () => {
         const pendingWithdrawn = makeOrder({
             id: 'order-later-pending',
             status: 'PARTIALLY_REFUNDED',
@@ -234,8 +241,20 @@ describe('activeOrders predicates & C-1 exploit prevention', () => {
             ],
         });
 
-        expectActiveMatch(pendingWithdrawn, false, false);
+        // Stripe can still reject it: earlier orders stay blocked, but the order itself is not
+        // open for another withdrawal or an admin retry.
+        expectActiveMatch(pendingWithdrawn, true, true);
+        expectOpenMatch(pendingWithdrawn, false);
+
         expectActiveMatch(succeededWithdrawn, false, false);
+        expectOpenMatch(succeededWithdrawn, false);
+
+        const rejectedWithdrawal = makeOrder({
+            id: 'order-later-rejected',
+            refunds: [makeRefund({ status: 'FAILED' })],
+        });
+        expectActiveMatch(rejectedWithdrawal, true, true);
+        expectOpenMatch(rejectedWithdrawal, true);
     });
 
     it('preserves legitimate partial goodwill refunds (REFUND + serverAction NONE) and remaining withdrawal eligibility', () => {
@@ -270,6 +289,8 @@ describe('activeOrders predicates & C-1 exploit prevention', () => {
 
         expectActiveMatch(goodwillSucceeded, true, true);
         expectActiveMatch(goodwillPending, true, true);
+        expectOpenMatch(goodwillSucceeded, true);
+        expectOpenMatch(goodwillPending, true);
 
         const eligibility = calculateWithdrawalEligibility(
             goodwillSucceeded,

@@ -9,7 +9,7 @@ import { Euro } from '@/components/Euro';
 import { Separator } from '@/components/ui/separator';
 import { WithdrawableOrderItem } from './WithdrawableOrderItem';
 import { RefundHistoryItem } from './RefundHistoryItem';
-import { activePaidOrderWhere, isOrderEndingRefund } from '@/lib/refund/activeOrders';
+import { isOrderEndingRefund, openPaidOrderWhere } from '@/lib/refund/activeOrders';
 import { WITHDRAWAL_WINDOW_DAYS } from '@/lib/refund/refundLogic';
 import { Link } from '@/i18n/navigation';
 
@@ -28,7 +28,7 @@ export async function WithdrawalContent() {
 
     const eligibleOrders = await prisma.gameServerOrder.findMany({
         where: {
-            ...activePaidOrderWhere(),
+            ...openPaidOrderWhere(),
             userId,
             type: { notIn: ['FREE_SERVER'] },
             createdAt: { gte: withdrawalWindowDate },

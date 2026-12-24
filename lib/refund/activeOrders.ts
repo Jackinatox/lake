@@ -26,7 +26,7 @@ export const ORDER_ENDING_SERVER_ACTIONS = [
     'SUSPEND',
 ] as const satisfies readonly RefundServerAction[];
 
-/** Minimal `Refund` projection required to evaluate `isOrderEndingRefund` / `isActivePaidOrder`. */
+/** Minimal `Refund` projection required by `isOrderEndingRefund` and the order checks below. */
 export const orderEndingRefundSelect = {
     status: true,
     type: true,
@@ -65,14 +65,30 @@ export function orderEndingRefundWhere(): Prisma.RefundWhereInput {
 }
 
 /**
- * Prisma `where` fragment for orders that are still legally/financially active:
- * `status` is `PAID` or `PARTIALLY_REFUNDED`, and no active refund ended/reverted the order.
+ * Prisma `where` fragment for paid orders that still count on the server: `status` is `PAID` or
+ * `PARTIALLY_REFUNDED`, and no *succeeded* refund ended/reverted the order.
+ *
+ * A `PENDING` withdrawal does not exclude the order: its server effect is only undone once the
+ * webhook confirms the refund, and Stripe can still reject it. Until then it must keep blocking
+ * the withdrawal of earlier orders and stay the state that later reverts restore. To ask whether
+ * a new withdrawal or retry may start on the order itself, use `openPaidOrderWhere()`.
  *
  * Intentionally keeps unapplied (`PENDING` / `FAILED`) paid upgrades so withdrawal blocking,
  * checkout guards, and retry guards continue to treat them as active paid orders until
  * withdrawn or applied.
  */
 export function activePaidOrderWhere(): Prisma.GameServerOrderWhereInput {
+    return {
+        status: { in: [...PAID_ORDER_STATUSES] },
+        refunds: { none: { ...orderEndingRefundWhere(), status: 'SUCCEEDED' } },
+    };
+}
+
+/**
+ * Prisma `where` fragment for active paid orders that also have no withdrawal or server-ending
+ * refund in flight (`PENDING`), i.e. orders the user may still withdraw or an admin may retry.
+ */
+export function openPaidOrderWhere(): Prisma.GameServerOrderWhereInput {
     return {
         status: { in: [...PAID_ORDER_STATUSES] },
         refunds: { none: orderEndingRefundWhere() },
@@ -114,7 +130,14 @@ export function isActivePaidOrder(order: ActiveOrderCheckFields): boolean {
     if (!(PAID_ORDER_STATUSES as readonly OrderStatus[]).includes(order.status)) {
         return false;
     }
-    return !order.refunds.some(isOrderEndingRefund);
+    return !order.refunds.some(
+        (refund) => refund.status === 'SUCCEEDED' && isOrderEndingRefund(refund),
+    );
+}
+
+/** Pure JS equivalent of `openPaidOrderWhere()` for an order loaded with its refunds. */
+export function isOpenPaidOrder(order: ActiveOrderCheckFields): boolean {
+    return isActivePaidOrder(order) && !order.refunds.some(isOrderEndingRefund);
 }
 
 /** Pure JS equivalent of `appliedActiveOrderWhere()` for an order loaded with its refunds. */

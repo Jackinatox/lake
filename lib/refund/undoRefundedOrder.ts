@@ -139,7 +139,7 @@ export async function undoRefundedOrder(
  * Revert a server to the state it was in before the given order was applied.
  *
  * Finds the most recent still-active applied order for the same server created before
- * this one (excluding withdrawn/reverted orders and unapplied upgrades) and restores the
+ * this one (excluding orders ended by a succeeded refund and unapplied upgrades) and restores the
  * server's resources (CPU, RAM, disk, backups, allocations, tier) AND expiry date.
  *
  * This handles:

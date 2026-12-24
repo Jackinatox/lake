@@ -204,8 +204,9 @@ export async function requestUserWithdrawal(orderId: string): Promise<
 
 /**
  * Whether a later still-active paid order exists on the same gameserver (e.g. an upgrade
- * or extension). Orders already ended/reverted by a withdrawal or SHORTEN/SUSPEND refund
- * are excluded, while unapplied active upgrades still block earlier withdrawals.
+ * or extension). Orders already ended/reverted by a succeeded withdrawal or SHORTEN/SUSPEND
+ * refund are excluded. Unapplied upgrades and pending withdrawals (Stripe can still reject
+ * them) keep blocking earlier withdrawals.
  */
 async function hasLaterPaidOrders(order: {
     id: string;

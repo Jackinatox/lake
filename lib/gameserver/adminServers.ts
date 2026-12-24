@@ -2,7 +2,7 @@ import type { Prisma } from '@/app/client/generated/browser';
 import type { GameServerStatus } from '@/app/client/generated/enums';
 import { suspendedServerWhere } from './suspension';
 import { formatEuro } from '@/lib/GlobalFunctions/formatEuro';
-import { activePaidOrderWhere } from '@/lib/refund/activeOrders';
+import { openPaidOrderWhere } from '@/lib/refund/activeOrders';
 
 /**
  * Shared vocabulary of the admin gameserver panel (`/admin/gameservers`): what counts as the
@@ -129,7 +129,7 @@ export const ATTENTION_META: Record<AttentionKey, { label: string; hint: string 
 
 /** A paid `UPGRADE` order that was never applied to its server (`applyUpgradeOrder.ts`). */
 export const FAILED_UPGRADE_ORDER_WHERE = {
-    ...activePaidOrderWhere(),
+    ...openPaidOrderWhere(),
     type: 'UPGRADE',
     provisioningStatus: 'FAILED',
 } satisfies Prisma.GameServerOrderWhereInput;

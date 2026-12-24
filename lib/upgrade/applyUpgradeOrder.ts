@@ -8,7 +8,7 @@ import upgradeGameServer, {
 import type { GameServerOrder } from '@/app/client/generated/browser';
 import {
     activePaidOrderWhere,
-    isActivePaidOrder,
+    isOpenPaidOrder,
     orderEndingRefundSelect,
 } from '@/lib/refund/activeOrders';
 
@@ -63,7 +63,7 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
     });
 
     if (!order || order.type !== 'UPGRADE') return { success: false, error: 'No upgrade order' };
-    if (!isActivePaidOrder(order)) {
+    if (!isOpenPaidOrder(order)) {
         return {
             success: false,
             error:
