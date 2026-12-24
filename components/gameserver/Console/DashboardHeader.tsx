@@ -24,7 +24,6 @@ import {
 import { GameServer } from '@/models/gameServerModel';
 import { ChevronDown, Gauge, Play, Power, RefreshCw, Skull } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { cn } from '@/lib/utils';
 import { StatusIndicator } from './StatusIndicator';
 import { ServerAddress } from './ServerAddress';
 import GameInfo from '../settings/gameSpecific/info/GameInfo';
@@ -38,14 +37,6 @@ interface DashboardHeaderProps {
     isConnected: boolean;
     onPowerAction: (action: 'start' | 'stop' | 'restart' | 'kill') => void;
 }
-
-const POWER_BUTTON_CLASSES = {
-    start: 'bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:border-emerald-600 focus-visible:ring-emerald-600/30 dark:hover:bg-emerald-500',
-    restart:
-        'border-amber-500/60 bg-amber-500/10 text-amber-700 hover:bg-amber-500/20 hover:text-amber-800 focus-visible:border-amber-500 focus-visible:ring-amber-500/30 dark:border-amber-500/50 dark:bg-amber-500/15 dark:text-amber-400 dark:hover:bg-amber-500/25 dark:hover:text-amber-300',
-    stop: 'border-red-500/60 bg-red-500/10 text-red-600 hover:bg-red-500/20 hover:text-red-700 focus-visible:border-red-500 focus-visible:ring-red-500/30 dark:border-red-500/50 dark:bg-red-500/15 dark:text-red-400 dark:hover:bg-red-500/25 dark:hover:text-red-300',
-    kill: 'dark:bg-red-600 dark:text-white dark:hover:bg-red-500 dark:focus-visible:border-red-500 dark:focus-visible:ring-red-500/40',
-} as const;
 
 // Separate PowerControls component defined outside
 interface PowerControlsProps {
@@ -71,7 +62,6 @@ function PowerControls({
                     <Button
                         variant="default"
                         size="icon"
-                        aria-label={t('start')}
                         onClick={() => onPowerAction('start')}
                         disabled={
                             loading ||
@@ -79,7 +69,7 @@ function PowerControls({
                             serverStatus === 'stopping' ||
                             serverStatus === 'starting'
                         }
-                        className={cn('h-8 w-8', POWER_BUTTON_CLASSES.start)}
+                        className="h-8 w-8"
                     >
                         <Play className="h-4 w-4" />
                     </Button>
@@ -92,10 +82,9 @@ function PowerControls({
                     <Button
                         variant="outline"
                         size="icon"
-                        aria-label={t('restart')}
                         onClick={() => onPowerAction('restart')}
                         disabled={loading || isOffline}
-                        className={cn('h-8 w-8', POWER_BUTTON_CLASSES.restart)}
+                        className="h-8 w-8"
                     >
                         <RefreshCw className="h-4 w-4" />
                     </Button>
@@ -108,10 +97,9 @@ function PowerControls({
                     <Button
                         variant="outline"
                         size="icon"
-                        aria-label={t('stop')}
                         onClick={() => onPowerAction('stop')}
                         disabled={loading || isOffline}
-                        className={cn('h-8 w-8', POWER_BUTTON_CLASSES.stop)}
+                        className="h-8 w-8"
                     >
                         <Power className="h-4 w-4" />
                     </Button>
@@ -126,9 +114,8 @@ function PowerControls({
                             <Button
                                 variant="destructive"
                                 size="icon"
-                                aria-label={t('kill')}
                                 disabled={loading || isOffline}
-                                className={cn('h-8 w-8 ml-1.5', POWER_BUTTON_CLASSES.kill)}
+                                className="h-8 w-8"
                             >
                                 <Skull className="h-4 w-4" />
                             </Button>
@@ -174,23 +161,15 @@ function MobilePowerDropdown({
     onPowerAction,
 }: MobilePowerDropdownProps) {
     const t = useTranslations('gameserver.dashboard.power');
-    const tDashboard = useTranslations('gameserver.dashboard');
 
     const isTransitioning = serverStatus === 'starting' || serverStatus === 'stopping';
     const primaryAction = isTransitioning ? 'kill' : isRunning ? 'stop' : 'start';
     const PrimaryIcon = isTransitioning ? Skull : isRunning ? Power : Play;
-    const primaryVariant = isTransitioning ? 'destructive' : isRunning ? 'outline' : 'default';
-    const primaryButtonClass = cn(
-        'h-8 px-2 rounded-r-none border-r-0',
-        POWER_BUTTON_CLASSES[primaryAction],
-    );
-    const chevronButtonClass = cn(
-        'h-8 px-1 rounded-l-none',
-        POWER_BUTTON_CLASSES[primaryAction],
-        primaryVariant === 'outline'
-            ? 'aria-expanded:bg-red-500/20 aria-expanded:text-red-700 dark:aria-expanded:bg-red-500/25 dark:aria-expanded:text-red-300'
-            : 'border-l-white/25',
-    );
+    const primaryIconClass = isTransitioning
+        ? 'h-4 w-4 text-destructive'
+        : isRunning
+          ? 'h-4 w-4'
+          : 'h-4 w-4 text-green-500';
 
     return (
         <AlertDialog>
@@ -198,35 +177,28 @@ function MobilePowerDropdown({
                 {isTransitioning ? (
                     <AlertDialogTrigger asChild>
                         <Button
-                            variant={primaryVariant}
+                            variant="outline"
                             size="sm"
-                            aria-label={t(primaryAction)}
-                            className={primaryButtonClass}
+                            className="h-8 px-2 rounded-r-none border-r-0"
                             disabled={loading}
                         >
-                            <PrimaryIcon className="h-4 w-4" />
+                            <PrimaryIcon className={primaryIconClass} />
                         </Button>
                     </AlertDialogTrigger>
                 ) : (
                     <Button
-                        variant={primaryVariant}
+                        variant="outline"
                         size="sm"
-                        aria-label={t(primaryAction)}
-                        className={primaryButtonClass}
+                        className="h-8 px-2 rounded-r-none border-r-0"
                         onClick={() => onPowerAction(primaryAction)}
                         disabled={loading}
                     >
-                        <PrimaryIcon className="h-4 w-4" />
+                        <PrimaryIcon className={primaryIconClass} />
                     </Button>
                 )}
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button
-                            variant={primaryVariant}
-                            size="sm"
-                            aria-label={tDashboard('serverControls')}
-                            className={chevronButtonClass}
-                        >
+                        <Button variant="outline" size="sm" className="h-8 px-1 rounded-l-none">
                             <ChevronDown className="h-3 w-3" />
                         </Button>
                     </DropdownMenuTrigger>
@@ -241,7 +213,7 @@ function MobilePowerDropdown({
                             }
                             className="gap-2"
                         >
-                            <Play className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            <Play className="h-4 w-4 text-green-500" />
                             {t('start')}
                         </DropdownMenuItem>
                         <DropdownMenuItem
@@ -249,7 +221,7 @@ function MobilePowerDropdown({
                             disabled={loading || isOffline}
                             className="gap-2"
                         >
-                            <RefreshCw className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                            <RefreshCw className="h-4 w-4" />
                             {t('restart')}
                         </DropdownMenuItem>
                         <DropdownMenuItem
@@ -257,13 +229,13 @@ function MobilePowerDropdown({
                             disabled={loading || isOffline}
                             className="gap-2"
                         >
-                            <Power className="h-4 w-4 text-red-600 dark:text-red-400" />
+                            <Power className="h-4 w-4" />
                             {t('stop')}
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <AlertDialogTrigger asChild disabled={loading || isOffline}>
                             <DropdownMenuItem
-                                className="gap-2 font-medium text-red-600 dark:text-red-400 focus:text-red-700 focus:bg-red-500/10 dark:focus:text-red-300 dark:focus:bg-red-500/20"
+                                className="gap-2 text-destructive focus:text-destructive"
                                 onSelect={(e) => e.preventDefault()}
                             >
                                 <Skull className="h-4 w-4" />
@@ -402,7 +374,7 @@ export function DashboardHeader({
                     {/* Right section: Power controls + Upgrade (fixed width, never wraps) */}
                     <div className="flex items-center gap-1 shrink-0">
                         {/* Power buttons - show at lg breakpoint */}
-                        <div className="hidden lg:flex items-center gap-1">
+                        <div className="hidden lg:flex items-center gap-0.5">
                             <PowerControls
                                 isRunning={isRunning}
                                 isOffline={isOffline}
