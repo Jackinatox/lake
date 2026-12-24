@@ -5,7 +5,9 @@ import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import { stripe } from '@/lib/stripe';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
+import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
 import { adminRefundSchema, refundRequestSchema } from '@/lib/validation/order';
+import { lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
 import Stripe from 'stripe';
 import { headers } from 'next/headers';
 import { RefundServerAction, RefundType } from '@/app/client/generated/browser';
@@ -68,22 +70,27 @@ export async function adminRefund(
 
     try {
         // Create refund record in DB as PENDING
-        const refundRecord = await prisma.refund.create({
-            data: {
-                orderId: order.id,
-                amount: amountCents,
-                reason:
-                    reason ??
-                    (type === 'WITHDRAWAL'
-                        ? 'Admin-initiated withdrawal (Widerruf)'
-                        : 'Admin-initiated refund'),
-                internalNote: internalNote ?? null,
-                status: 'PENDING',
-                type,
-                serverAction,
-                isAutomatic: false,
-                initiatedBy: session.user.id,
-            },
+        // Shares the lock with server changes, so a free change either already exists here or
+        // sees this pending refund and is refused.
+        const refundRecord = await prisma.$transaction(async (tx) => {
+            if (order.gameServerId) await lockServerChanges(tx, order.gameServerId);
+            return tx.refund.create({
+                data: {
+                    orderId: order.id,
+                    amount: amountCents,
+                    reason:
+                        reason ??
+                        (type === 'WITHDRAWAL'
+                            ? 'Admin-initiated withdrawal (Widerruf)'
+                            : 'Admin-initiated refund'),
+                    internalNote: internalNote ?? null,
+                    status: 'PENDING',
+                    type,
+                    serverAction,
+                    isAutomatic: false,
+                    initiatedBy: session.user.id,
+                },
+            });
         });
 
         // Create the Stripe refund
@@ -110,27 +117,15 @@ export async function adminRefund(
             idempotencyKey: `admin-refund-${order.id}-${refundRecord.id}`,
         });
 
-        // Only persist the Stripe refund ID. Status stays PENDING until the
-        // webhook confirms it — the webhook is what runs undoRefundedOrder.
-        await prisma.refund.update({
-            where: { id: refundRecord.id },
-            data: {
-                stripeRefundId: stripeRefund.id,
-            },
-        });
+        // Only persist the Stripe refund ID here if the webhook hasn't already
+        // attached it. Status stays PENDING until the webhook confirms it —
+        // the webhook is what runs undoRefundedOrder.
+        await attachStripeRefundId(refundRecord.id, stripeRefund.id);
 
-        // Calculate total refunded to determine refund status
-        const totalRefunded = alreadyRefundedCents + amountCents;
-        const isFullRefund = totalRefunded >= priceCents;
-
-        // Update order refund status
-        await prisma.gameServerOrder.update({
-            where: { id: order.id },
-            data: {
-                refundStatus: isFullRefund ? 'FULL' : 'PARTIAL',
-                status: isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
-            },
-        });
+        // Recompute order refund status from current DB state so we never
+        // clobber a newer status already written by a racing webhook.
+        const orderRefundState = await syncOrderRefundStatus(order.id);
+        const isFullRefund = orderRefundState?.orderRefundStatus === 'FULL';
 
         logger.info(`Admin ${typeLabel} created`, 'PAYMENT', {
             userId: order.userId,

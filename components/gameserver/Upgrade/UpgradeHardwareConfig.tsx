@@ -144,6 +144,11 @@ export function UpgradeHardwareConfig({
 
     const canContinue = !loading && !selectedTierBlocked && quote.status === 'OK';
 
+    // The new CPU/RAM only reach a running server after a restart, which the upgrade does by
+    // itself (lib/Pterodactyl/serverPower.ts). An expired server is not running.
+    const restartNeeded =
+        !expired && (cpuPercent !== current.cpuPercent || ramMb !== current.ramMb);
+
     const handleContinue = () => {
         if (!canContinue || !selectedTier) return;
         onNext({ cpuPercent, ramMb, resourceTierId: selectedTier.id, extendDays: days });
@@ -441,6 +446,11 @@ export function UpgradeHardwareConfig({
                                     <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
                                         {statusMessage}
                                     </div>
+                                )}
+                                {restartNeeded && (
+                                    <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                                        {t('pricing.restartWarning')}
+                                    </p>
                                 )}
                                 {/* Only relevant when something is charged or credited for the time left */}
                                 {quote.specChanged && quote.remainingMs > 0 && (

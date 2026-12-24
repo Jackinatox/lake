@@ -36,20 +36,32 @@ import NetworkManager from '../settings/NetworkManager/NetworkManager';
 import GameConfigAttentionDot from '../gameConfig/GameConfigAttentionDot';
 import GameConfigTab from '../gameConfig/GameConfigTab';
 import { getGameConfig } from '../gameConfig/registry';
+import { DEFAULT_FILE_UPLOAD_MAX_SIZE_MB } from '@/app/GlobalConstants';
 
 interface serverProps {
     server: GameServer;
     ptApiKey: string;
     features: EggFeature[];
+    maxUploadFileSizeMB?: number;
 }
 
 /**
  * GameDashboard - Main dashboard content (WebSocketProvider is in ServerLoader)
  */
-function GameDashboard({ server, ptApiKey, features }: serverProps) {
+function GameDashboard({
+    server,
+    ptApiKey,
+    features,
+    maxUploadFileSizeMB = DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
+}: serverProps) {
     return (
         <>
-            <GameDashboardContent server={server} ptApiKey={ptApiKey} features={features} />
+            <GameDashboardContent
+                server={server}
+                ptApiKey={ptApiKey}
+                features={features}
+                maxUploadFileSizeMB={maxUploadFileSizeMB}
+            />
             <DynamicFeatures features={features} />
         </>
     );
@@ -58,7 +70,12 @@ function GameDashboard({ server, ptApiKey, features }: serverProps) {
 /**
  * GameDashboardContent - Inner component that consumes WebSocket context via hooks
  */
-function GameDashboardContent({ server, ptApiKey, features }: serverProps) {
+function GameDashboardContent({
+    server,
+    ptApiKey,
+    features,
+    maxUploadFileSizeMB = DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
+}: serverProps) {
     const isMobile = useIsMobile();
     const gameConfig = getGameConfig(server.gameSlug);
 
@@ -321,7 +338,11 @@ function GameDashboardContent({ server, ptApiKey, features }: serverProps) {
                         <TabsComponent
                             consoleComponent={ConsoleComponent}
                             fileManagerComponent={
-                                <LazyFileManager server={server} apiKey={ptApiKey} />
+                                <LazyFileManager
+                                    server={server}
+                                    apiKey={ptApiKey}
+                                    maxUploadFileSizeMB={maxUploadFileSizeMB}
+                                />
                             }
                             backupManagerComponent={
                                 <BackupManager server={server} apiKey={ptApiKey} />

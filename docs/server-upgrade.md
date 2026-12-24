@@ -45,17 +45,15 @@ is added only when the server had already expired.
 - The user must tick an acceptance checkbox with the new expiry. The client sends the shift it
   showed (`acceptedDeltaDays`). The action refuses with `QUOTE_CHANGED` if the shift recomputed
   at that moment is worse, so a stale page never applies a bigger loss than the one accepted.
-- `changeServerWithRuntimeAction` re-checks everything. Under a per-server Postgres advisory lock it
-  checks for an unapplied change (`findUnappliedServerChange` in
-  `lib/upgrade/serverChangeGuards.ts`, shared with the paid checkout), re-reads the expiry and
-  creates a **`DOWNGRADE` order**: `price: 0`, `status: PAID`, no Stripe fields. It then expires
+- `changeServerWithRuntimeAction` re-checks everything. Under the per-server Postgres advisory lock
+  (see **Concurrency** below) it checks for blocks (`findServerChangeBlock`), compares the build
+  with the one that was priced, re-reads the expiry and creates a **`DOWNGRADE` order**: `price: 0`, `status: PAID`, no Stripe fields. It then expires
   open upgrade checkouts and applies the order synchronously with `applyUpgradeOrderWithRetry`
   (same code as a paid upgrade). The result is `SUBMITTED`, or `FAILED` + a fatal log (the
   **Upgrade failed** chip, retryable there). The action returns a typed `{ error }`.
-- After a successful apply, a server that is `running`/`starting` is restarted
-  (`restartIfRunning` in `lib/upgrade/restartAfterChange.ts`, client API with the owner's key)
-  so the new limits apply; an offline server stays offline. A failed restart is only a warning
-  log. The page warns about the restart next to the button and in the confirmation dialog.
+- After a successful apply, `powerAfterUpgrade` (same as for paid upgrades, step 3 below) runs in
+  `after()`: a running server is restarted if CPU or RAM changed, an offline one stays offline.
+  A failed restart is only a warning log. The page warns about the restart next to the button and in the confirmation dialog.
 - No separate table on purpose: the order chain is what refunds revert along
   (`revertToPreviousOrder`) and what blocks withdrawing or re-applying older orders, so the
   change has to be in it. The order type is `DOWNGRADE` for every free change, including
@@ -65,6 +63,34 @@ is added only when the server had already expired.
 - Race: an upgrade checkout paid right after a free change is **not** applied by the webhook
   (`handleCheckoutSessionCompleted`, newer `DOWNGRADE` order exists). It becomes `FAILED`. An admin
   refunds it with server action NONE.
+
+## Concurrency — `lib/upgrade/serverChangeGuards.ts`
+
+`lockServerChanges` (transaction-scoped advisory lock per server) is taken by everything that adds
+to a server's order chain: the free change, the upgrade checkout (when it creates its order, and
+again when it stores the Stripe session id) and the creation of a `Refund`. Each re-checks its
+conditions inside, and no HTTP call happens while it is held. `findServerChangeBlock` refuses a
+change while
+
+- another change is not applied yet: `PREVIOUS_UPGRADE_PENDING`, or `PREVIOUS_UPGRADE_FAILED` when
+  it needs an admin (`FAILED`, or still `PENDING` after 10 min, i.e. the process was killed;
+  `lib/upgrade/staleChange.ts`, also used by the **Upgrade failed** chip and the manual retry);
+- a withdrawal or server-ending refund is in flight: `REFUND_PENDING`.
+
+The checkout returns `SERVER_CHANGED` if the server or its expiry changed since the quote. The
+manual retry refuses an order whose own `expiresAt` has passed (it would reactivate the server):
+a paid one has to be refunded with server action NONE, a free one no longer blocks anything.
+
+## Withdrawal after a later change
+
+Self-service withdrawal is refused when a later active order exists on the server, including a
+free `DOWNGRADE` (it converted the order's value into runtime). The right of withdrawal still
+exists, **support handles these cases by hand**. `withdrawalBlock` (`lib/refund/withdrawalSupport.ts`)
+says whether only free changes (`FREE_CHANGE`) or paid orders (`PAID_ORDER`) came later. The
+withdrawal page shows the notice and `WithdrawalSupportButton` directly on the order, the payment
+history in the dialog after "Withdraw". The button opens the new-ticket form with category
+BILLING, server, subject and message prefilled. The free change's confirmation dialog announces
+this beforehand.
 
 ## Smaller tiers — `lib/upgrade/tierEligibility.ts`, `lib/upgrade/serverUsage.ts`
 
@@ -95,12 +121,24 @@ the disk usage can lag a few minutes. CPU/RAM bounds come from the location
    `expiresAt` to the `GameServer`. The build is set before unsuspending, so a failed PATCH
    never leaves an expired server running.
    `applyUpgradeOrderWithRetry` (`lib/upgrade/applyUpgradeOrder.ts`) runs it up to 3 times
-   (5 s / 30 s apart; it is idempotent). Only then is `provisioningStatus` set: `SUBMITTED`, or
+   (5 s / 30 s apart; it is idempotent). Only then is `provisioningStatus` set: `SUBMITTED`
+   (followed by a Telegram payment notification via `sendServerUpgradeNotification`), or
    `FAILED` + `errorText` + a `fatal` log. The checkout return page (`ServerReadyPoller`) waits
    while a paid `UPGRADE` is still `PENDING` and shows the error on `FAILED`. A failed order shows
    up as the **Upgrade failed** attention chip in `/admin/gameservers`. "Retry failed upgrade"
    in the row's actions menu (`retryFailedUpgradeOrder`) applies it again, but refuses if
    another paid order on the server came after it, because applying it would roll that order back.
+   **Power after applying:** suspending makes Wings stop the process and unsuspending does
+   *not* start it, so the webhook and the manual retry call `powerAfterUpgrade`
+   (`lib/Pterodactyl/serverPower.ts`, owner's `ptKey`, never throws) after the order is
+   `SUBMITTED`, because it can wait over a minute for a stopping server: an expired server is
+   started, a running/starting one is restarted when CPU or RAM changed (so the new limits and
+   the Java heap apply), an offline non-expired one is left alone. Skipped while an admin
+   suspension blocks the unsuspend or when the order's own expiry has passed. If an expired
+   server cannot be unsuspended, the attempt fails and is retried. `extendFreeServer` uses the same helper for an expired
+   server. The `?start=true` redirect from the return page stays as a fallback (it only starts
+   an offline server). `UpgradeHardwareConfig` warns about the restart (`upgrade.pricing.restartWarning`)
+   when CPU/RAM change on a non-expired server.
 4. Refund/withdrawal of an `UPGRADE` order: `revertToPreviousOrder` restores the previous
    order's build, expiry, `allocations` and `resourceTierId` (the quote resolves the current tier
    from that id first, so a stale id would credit a refunded tier). `requestUserWithdrawal`

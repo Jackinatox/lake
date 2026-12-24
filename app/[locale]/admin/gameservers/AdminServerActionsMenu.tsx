@@ -55,7 +55,7 @@ interface Server {
     id: string;
     name: string;
     suspensions?: ActiveSuspension[];
-    /** Paid upgrade that could not be applied, see `FAILED_UPGRADE_ORDER_WHERE` */
+    /** Paid upgrade that could not be applied, see `failedUpgradeOrderWhere` */
     ServerOrder?: { id: string }[];
 }
 

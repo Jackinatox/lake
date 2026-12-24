@@ -39,6 +39,8 @@ export type PaymentRow = {
     hasUserRefund?: boolean;
     /** Expiry the order set: shown for free downgrades, which convert time instead of money. */
     orderExpiresAt?: Date;
+    /** An active withdrawal or SHORTEN/SUSPEND refund has ended this order. */
+    isOrderEnded?: boolean;
 };
 
 export function formatOrderDate(date: Date, locale: string) {
@@ -89,12 +91,13 @@ export function getOrderRefundState(row: PaymentRow) {
     const isPartiallyRefunded =
         row.refundStatus === 'PARTIAL' || row.orderStatus === 'PARTIALLY_REFUNDED';
     const isWithdrawn = !!row.hasUserRefund;
+    const isEndedByRefund = !!row.isOrderEnded || isWithdrawn;
     const canRequestRefund =
         !!row.orderId &&
         !isFreeServer &&
         !isDowngrade &&
         !isRefunded &&
-        !isWithdrawn &&
+        !isEndedByRefund &&
         (row.orderStatus === 'PAID' || row.orderStatus === 'PARTIALLY_REFUNDED');
 
     const refundLabelKey = isRefunded

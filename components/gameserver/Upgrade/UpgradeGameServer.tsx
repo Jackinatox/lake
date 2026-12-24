@@ -1,6 +1,6 @@
 'use client';
 
-import { checkoutAction, CheckoutParams } from '@/app/actions/checkout/checkout';
+import { checkoutAction, CheckoutParams, CheckoutRefusal } from '@/app/actions/checkout/checkout';
 import CustomServerPaymentElements from '@/components/payments/PaymentElements';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
@@ -15,7 +15,7 @@ import React from 'react';
 import { RuntimeChangeConfig } from './RuntimeChangeConfig';
 import { UpgradeHardwareConfig, type UpgradeSelection } from './UpgradeHardwareConfig';
 import { useLakeLocale } from '@/hooks/useLakeLocale';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/navigation';
 
@@ -30,6 +30,14 @@ interface UpgradeGameServerProps {
     /** Current expiry, ISO */
     expiresAt: string;
 }
+
+/** Keys in `upgradeCheckout` */
+const CHECKOUT_ERROR_KEYS = {
+    PREVIOUS_UPGRADE_PENDING: 'previousUpgradePending',
+    PREVIOUS_UPGRADE_FAILED: 'previousUpgradeFailed',
+    REFUND_PENDING: 'refundPending',
+    SERVER_CHANGED: 'serverChanged',
+} as const satisfies Record<CheckoutRefusal['error'], string>;
 
 const EXTEND_PARAM_VALUES = [7, 30, 90, 180] as const;
 
@@ -66,6 +74,7 @@ function UpgradeGameServer({
     const [clientSecret, setClientSecret] = React.useState<string | null>(null);
     const [sessionId, setSessionId] = React.useState<string | null>(null);
     const [loading, setLoading] = React.useState(false);
+    const router = useRouter();
     const locale = useLakeLocale();
     const t = useTranslations('upgradeCheckout');
     const tu = useTranslations('upgrade');
@@ -97,13 +106,11 @@ function UpgradeGameServer({
             if ('error' in result) {
                 toast({
                     title: t('errorTitle'),
-                    description: t(
-                        result.error === 'PREVIOUS_UPGRADE_FAILED'
-                            ? 'previousUpgradeFailed'
-                            : 'previousUpgradePending',
-                    ),
+                    description: t(CHECKOUT_ERROR_KEYS[result.error]),
                     variant: 'destructive',
                 });
+                // The page shows an outdated configuration and price
+                if (result.error === 'SERVER_CHANGED') router.refresh();
                 return;
             }
 
@@ -124,16 +131,17 @@ function UpgradeGameServer({
 
     if (step === 'pay' && clientSecret && sessionId) {
         return (
-            <div className="md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
-                {/* Sticky top bar */}
-                <div className="sticky top-0 z-10 -mx-2 md:-mx-8 px-2 md:px-8 bg-background/95 backdrop-blur-md border-b py-3">
-                    <div className="w-full px-4 max-w-7xl mx-auto">
-                        <div className="flex items-center gap-3">
+            <div className="-my-2 md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
+                {/* Sticky top bar — top-0 because Navbar unsticks on /upgrade/payedServer */}
+                <div className="sticky top-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-3 md:px-8">
+                    <div className="w-full max-w-7xl mx-auto">
+                        <div className="flex items-center gap-2 sm:gap-3">
                             <Button
                                 variant="ghost"
                                 size="icon"
-                                className="shrink-0"
+                                className="shrink-0 -ml-2.5"
                                 onClick={handleBackToConfigure}
+                                aria-label={t('backToConfig')}
                             >
                                 <ArrowLeft className="h-4 w-4" />
                             </Button>
@@ -157,7 +165,7 @@ function UpgradeGameServer({
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 w-full pt-4 pb-8 max-w-2xl mx-auto px-4">
+                <div className="flex-1 w-full pt-2 md:pt-6 pb-8 max-w-2xl mx-auto px-1 md:px-4">
                     <CustomServerPaymentElements
                         clientSecret={clientSecret}
                         sessionId={sessionId}
@@ -165,7 +173,7 @@ function UpgradeGameServer({
                 </div>
 
                 {/* Sticky bottom bar */}
-                <div className="sticky bottom-0 z-10 -mx-2 md:-mx-8 px-6 md:px-12 py-4 bg-background/95 backdrop-blur-md border-t">
+                <div className="sticky bottom-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md border-t px-3 py-3 md:px-8 md:py-4">
                     <div className="w-full max-w-7xl mx-auto flex items-center justify-between gap-4">
                         <Button variant="outline" onClick={handleBackToConfigure}>
                             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -185,14 +193,23 @@ function UpgradeGameServer({
     }
 
     return (
-        <div className="md:-my-4 flex flex-col min-h-[calc(100dvh-4rem)]">
+        <div className="-my-2 md:-my-4 w-full flex flex-col min-h-[calc(100dvh-4rem)]">
             {step === 'configure' && (
                 <>
-                    <div className="sticky top-0 z-10 -mx-2 md:-mx-8 px-2 md:px-8 bg-background/95 backdrop-blur-md border-b py-2">
-                        <div className="w-full px-1 max-w-7xl mx-auto">
-                            <div className="flex items-center gap-3">
-                                <Button variant="ghost" size="icon" asChild className="shrink-0">
-                                    <Link href={`/gameserver/${serverId}`}>
+                    {/* top-0 because Navbar unsticks on /upgrade/payedServer */}
+                    <div className="sticky top-0 z-20 -mx-2 md:-mx-8 bg-background/95 backdrop-blur-md supports-backdrop-filter:bg-background/80 border-b px-3 py-2 md:px-8">
+                        <div className="w-full max-w-7xl mx-auto">
+                            <div className="flex items-center gap-2 sm:gap-3">
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    asChild
+                                    className="shrink-0 -ml-2.5"
+                                >
+                                    <Link
+                                        href={`/gameserver/${serverId}`}
+                                        aria-label={tu('unavailable.back')}
+                                    >
                                         <ArrowLeft className="h-4 w-4" />
                                     </Link>
                                 </Button>

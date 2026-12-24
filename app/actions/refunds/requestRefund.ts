@@ -3,9 +3,14 @@
 import { auth } from '@/auth';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
+import { activePaidOrderWhere, openPaidOrderWhere } from '@/lib/refund/activeOrders';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
+import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
+import { withdrawalBlock, type WithdrawalBlock } from '@/lib/refund/withdrawalSupport';
 import { stripe } from '@/lib/stripe';
+import { lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
 import { refundRequestSchema } from '@/lib/validation/order';
+import type { Prisma } from '@/app/client/generated/client';
 import Stripe from 'stripe';
 import { headers } from 'next/headers';
 
@@ -16,7 +21,8 @@ export type WithdrawalEligibilityResult = {
     totalDays: number;
     reason: string | null;
     orderId: string;
-    hasUpgradeOrders: boolean;
+    /** Set when a later order on the server means support has to handle the withdrawal */
+    block: WithdrawalBlock | null;
     /** For the prefilled support ticket: invoice number (or order id) and the server's PT id */
     orderReference: string;
     ptServerId: string | null;
@@ -35,7 +41,15 @@ export async function checkWithdrawalEligibility(
     const order = await prisma.gameServerOrder.findFirstOrThrow({
         where: { id: parsedOrderId, userId: session.user.id },
         include: {
-            refunds: { select: { amount: true, status: true, isAutomatic: true } },
+            refunds: {
+                select: {
+                    amount: true,
+                    status: true,
+                    isAutomatic: true,
+                    type: true,
+                    serverAction: true,
+                },
+            },
             gameServer: { select: { ptServerId: true } },
         },
     });
@@ -43,13 +57,15 @@ export async function checkWithdrawalEligibility(
     // Check if there are subsequent orders (e.g. upgrades) on the same gameserver.
     // If the user bought a server and then upgraded it, we can't refund the original
     // order because suspending the server would also void the upgrade they paid for.
-    const hasUpgradeOrders = await hasLaterPaidOrders(order);
+    // The same goes for a free change (DOWNGRADE): it converted the value of this order into
+    // runtime. Support handles these cases, see docs/server-upgrade.md.
+    const block = await findWithdrawalBlock(order);
 
     const result = calculateWithdrawalEligibility(order, order.refunds);
     return {
         ...result,
         orderId: parsedOrderId,
-        hasUpgradeOrders,
+        block,
         orderReference: order.stripeInvoiceNumber ?? order.id,
         ptServerId: order.gameServer?.ptServerId ?? null,
     };
@@ -70,7 +86,17 @@ export async function requestUserWithdrawal(orderId: string): Promise<
 
     const order = await prisma.gameServerOrder.findFirstOrThrow({
         where: { id: parsedOrderId, userId: session.user.id },
-        include: { refunds: { select: { amount: true, status: true, isAutomatic: true } } },
+        include: {
+            refunds: {
+                select: {
+                    amount: true,
+                    status: true,
+                    isAutomatic: true,
+                    type: true,
+                    serverAction: true,
+                },
+            },
+        },
     });
 
     // Validate withdrawal eligibility
@@ -81,13 +107,7 @@ export async function requestUserWithdrawal(orderId: string): Promise<
 
     // Same rule the refund dialog shows: reverting this order would also undo every later
     // order on the server (`revertToPreviousOrder` jumps to the order before this one).
-    if (await hasLaterPaidOrders(order)) {
-        return {
-            success: false,
-            message:
-                'This order was followed by another order on the same server and can no longer be withdrawn. Please contact support.',
-        };
-    }
+    if (await findWithdrawalBlock(order)) return blockedByLaterOrder;
 
     if (!order.stripePaymentIntent && !order.stripeChargeId) {
         return { success: false, message: 'No Stripe payment found for this order' };
@@ -100,18 +120,32 @@ export async function requestUserWithdrawal(orderId: string): Promise<
         const withdrawalServerAction =
             order.type === 'UPGRADE' || order.type === 'RENEW' ? 'SHORTEN' : 'SUSPEND';
 
-        const refundRecord = await prisma.refund.create({
-            data: {
-                orderId: order.id,
-                amount: eligibility.refundableAmountCents,
-                reason: 'Widerruf innerhalb der 14-Tage-Frist / Withdrawal within 14-day window',
-                status: 'PENDING',
-                type: 'WITHDRAWAL',
-                serverAction: withdrawalServerAction,
-                isAutomatic: true,
-                initiatedBy: null,
-            },
+        // Re-checked under the lock shared with server changes: a free change made since the check
+        // above would be undone by this refund. The second check stops a double submit.
+        const refundRecord = await prisma.$transaction(async (tx) => {
+            if (order.gameServerId) await lockServerChanges(tx, order.gameServerId);
+            if (await findWithdrawalBlock(order, tx)) return 'BLOCKED' as const;
+            const open = await tx.gameServerOrder.count({
+                where: { ...openPaidOrderWhere(), id: order.id },
+            });
+            if (open === 0) return 'NOT_OPEN' as const;
+            return tx.refund.create({
+                data: {
+                    orderId: order.id,
+                    amount: eligibility.refundableAmountCents,
+                    reason: 'Widerruf innerhalb der 14-Tage-Frist / Withdrawal within 14-day window',
+                    status: 'PENDING',
+                    type: 'WITHDRAWAL',
+                    serverAction: withdrawalServerAction,
+                    isAutomatic: true,
+                    initiatedBy: null,
+                },
+            });
         });
+        if (refundRecord === 'BLOCKED') return blockedByLaterOrder;
+        if (refundRecord === 'NOT_OPEN') {
+            return { success: false, message: 'A withdrawal of this order is already in progress' };
+        }
 
         // Create the Stripe refund with idempotency key
         const refundParams: Stripe.RefundCreateParams = {
@@ -134,33 +168,15 @@ export async function requestUserWithdrawal(orderId: string): Promise<
             idempotencyKey: `refund-${order.id}-${refundRecord.id}`,
         });
 
-        // Only persist the Stripe refund ID here. Status stays PENDING until the
-        // webhook (refund.created / refund.updated) confirms it — that's the only
-        // path that runs undoRefundedOrder, so skipping it leaves the server live.
-        await prisma.refund.update({
-            where: { id: refundRecord.id },
-            data: {
-                stripeRefundId: stripeRefund.id,
-            },
-        });
+        // Only persist the Stripe refund ID here if the webhook hasn't already
+        // attached it. Status stays PENDING until the webhook confirms it —
+        // that's the only path that runs undoRefundedOrder, so skipping it leaves the server live.
+        await attachStripeRefundId(refundRecord.id, stripeRefund.id);
 
-        // Calculate total refunded to determine refund status
-        const totalRefunded =
-            order.refunds
-                .filter((r) => r.status === 'SUCCEEDED' || r.status === 'PENDING')
-                .reduce((sum, r) => sum + r.amount, 0) + eligibility.refundableAmountCents;
-
-        const priceCents = Math.round(order.price);
-        const isFullRefund = totalRefunded >= priceCents;
-
-        // Update order refund status
-        await prisma.gameServerOrder.update({
-            where: { id: order.id },
-            data: {
-                refundStatus: isFullRefund ? 'FULL' : 'PARTIAL',
-                status: isFullRefund ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
-            },
-        });
+        // Recompute order refund status from current DB state so we never
+        // clobber a newer status already written by a racing webhook.
+        const orderRefundState = await syncOrderRefundStatus(order.id);
+        const isFullRefund = orderRefundState?.orderRefundStatus === 'FULL';
 
         logger.info('User withdrawal (Widerruf) created', 'PAYMENT', {
             userId: session.user.id,
@@ -200,20 +216,26 @@ export async function requestUserWithdrawal(orderId: string): Promise<
     }
 }
 
-/** Whether a later paid order exists on the same gameserver (e.g. an upgrade or extension). */
-async function hasLaterPaidOrders(order: {
-    id: string;
-    gameServerId: string | null;
-    createdAt: Date;
-}): Promise<boolean> {
-    if (!order.gameServerId) return false;
-    const count = await prisma.gameServerOrder.count({
-        where: {
-            gameServerId: order.gameServerId,
-            id: { not: order.id },
-            status: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
-            createdAt: { gt: order.createdAt },
-        },
+const blockedByLaterOrder = {
+    success: false as const,
+    message:
+        'This server was changed after this order, so the withdrawal has to be handled by our support. Please contact support.',
+};
+
+/**
+ * Whether a later still-active paid order on the same gameserver (an upgrade, extension or free
+ * change) blocks the self-service withdrawal, and which kind. Orders already ended/reverted by a
+ * succeeded withdrawal or SHORTEN/SUSPEND refund don't count. Unapplied upgrades and pending
+ * withdrawals (Stripe can still reject them) keep blocking earlier withdrawals.
+ */
+async function findWithdrawalBlock(
+    order: { id: string; gameServerId: string | null; createdAt: Date },
+    db: Prisma.TransactionClient = prisma,
+): Promise<WithdrawalBlock | null> {
+    if (!order.gameServerId) return null;
+    const serverOrders = await db.gameServerOrder.findMany({
+        where: { ...activePaidOrderWhere(), gameServerId: order.gameServerId },
+        select: { id: true, type: true, createdAt: true },
     });
-    return count > 0;
+    return withdrawalBlock(order, serverOrders);
 }

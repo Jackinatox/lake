@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { authClient } from '@/lib/auth-client';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AlertCircle } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
@@ -44,6 +43,7 @@ export function RegisterForm({ className, ...props }: React.ComponentProps<'div'
                                     authClient.signIn.social({
                                         provider: 'discord',
                                         callbackURL: '/gameserver',
+                                        errorCallbackURL: '/login',
                                     })
                                 }
                             >
@@ -66,6 +66,7 @@ export function RegisterForm({ className, ...props }: React.ComponentProps<'div'
                                     authClient.signIn.social({
                                         provider: 'google',
                                         callbackURL: '/gameserver',
+                                        errorCallbackURL: '/login',
                                     })
                                 }
                             >

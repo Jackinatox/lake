@@ -2,6 +2,8 @@ import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import toggleSuspendGameServer from '@/lib/Pterodactyl/suspendServer/suspendServer';
 import { RefundServerAction } from '@/app/client/generated/browser';
+import { allocationLimitToKeep } from '@/lib/Pterodactyl/allocationLimit';
+import { appliedActiveOrderWhere } from './activeOrders';
 
 /**
  * Execute the server-side effect of a refund/withdrawal.
@@ -78,6 +80,7 @@ export async function undoRefundedOrder(
                 break;
             }
 
+            case 'CONFIGURED':
             case 'NEW':
             case 'PACKAGE':
             case 'FREE_SERVER': {
@@ -149,8 +152,9 @@ export async function undoRefundedOrder(
 /**
  * Revert a server to the state it was in before the given order was applied.
  *
- * Finds the most recent PAID order for the same server created before this one
- * and restores the server's resources (CPU, RAM, disk, backups) AND expiry date.
+ * Finds the most recent still-active applied order for the same server created before
+ * this one (excluding orders ended by a succeeded refund and unapplied upgrades) and restores the
+ * server's resources (CPU, RAM, disk, backups, allocations, tier) AND expiry date.
  *
  * This handles:
  * - Pure resource upgrades (different CPU/RAM, same or new expiry)
@@ -166,11 +170,11 @@ async function revertToPreviousOrder(refundedOrderId: string, gameServerId: stri
         where: { id: refundedOrderId },
     });
 
-    // Find the most recent PAID order for the same server before this one
+    // Find the most recent active, applied order for the same server before this one
     const previousOrder = await prisma.gameServerOrder.findFirst({
         where: {
+            ...appliedActiveOrderWhere(),
             gameServerId: gameServerId,
-            status: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
             id: { not: refundedOrderId },
             createdAt: { lt: refundedOrder.createdAt },
         },
@@ -196,7 +200,7 @@ async function revertToPreviousOrder(refundedOrderId: string, gameServerId: stri
     const panelUrl = process.env.NEXT_PUBLIC_PTERODACTYL_URL;
     const ptApiKey = process.env.PTERODACTYL_API_KEY;
 
-    const gameServer = await prisma.gameServer.findUniqueOrThrow({
+    const gameServer = await prisma.gameServer.findFirstOrThrow({
         where: { id: gameServerId, ptAdminId: { not: null } },
     });
 
@@ -212,9 +216,10 @@ async function revertToPreviousOrder(refundedOrderId: string, gameServerId: stri
     if (resourcesChanged) {
         // Get current allocation from PT so we keep it unchanged
         let currentAllocation: number;
+        let assignedAllocations: number;
         try {
             const serverInfoRes = await fetch(
-                `${panelUrl}/api/application/servers/${gameServer.ptAdminId}`,
+                `${panelUrl}/api/application/servers/${gameServer.ptAdminId}?include=allocations`,
                 {
                     headers: {
                         Authorization: `Bearer ${ptApiKey}`,
@@ -224,6 +229,8 @@ async function revertToPreviousOrder(refundedOrderId: string, gameServerId: stri
             );
             const serverInfo = await serverInfoRes.json();
             currentAllocation = serverInfo.attributes?.allocation;
+            assignedAllocations =
+                serverInfo.attributes?.relationships?.allocations?.data?.length ?? 0;
         } catch {
             logger.error(
                 'revertToPreviousOrder: Failed to get current server info from PT',
@@ -255,7 +262,12 @@ async function revertToPreviousOrder(refundedOrderId: string, gameServerId: stri
                     io: 500,
                     cpu: previousOrder.cpuPercent,
                     feature_limits: {
-                        allocations: previousOrder.allocations,
+                        // Never below the ports added during the refunded upgrade: a lower
+                        // limit would not remove them, only block port fixes.
+                        allocations: allocationLimitToKeep(
+                            previousOrder.allocations,
+                            assignedAllocations,
+                        ),
                         databases: 0,
                         backups: previousOrder.backupCount,
                     },

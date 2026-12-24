@@ -272,7 +272,8 @@
       "extendOnly": "Extension by {days} days",
       "discount": "incl. {percent}% discount (−<amount></amount>)",
       "surcharge": "incl. {percent}% short-term surcharge (+<amount></amount>)",
-      "noRefund": "Upgrades are charged for the time left on your server, plus the full price of the extension."
+      "noRefund": "Upgrades are charged for the time left on your server, plus the full price of the extension.",
+      "restartWarning": "Your server will be restarted automatically once the upgrade is applied, so it is briefly offline. Players on it are disconnected."
     },
     "status": {
       "noChange": "Change your configuration or choose an extension.",
@@ -311,17 +312,19 @@
         "cancel": "Cancel",
         "action": "Apply change",
         "running": "Applying…",
-        "restart": "Your server will be restarted immediately. Connected players will be disconnected."
+        "restart": "If your server is online, it will be restarted immediately. Connected players will be disconnected.",
+          "withdrawal": "If you want to withdraw an earlier order of this server afterwards, you have to contact our support. Your right of withdrawal still applies."
       },
       "success": {
         "title": "Server changed",
         "description": "Your server now runs until {date}.",
-        "descriptionRestarted": "Your server now runs until {date} and is restarting with the new limits."
+        "descriptionRestarted": "Your server now runs until {date}. If it was online, it is restarting with the new limits."
       },
       "error": {
         "title": "Change failed",
         "pending": "Your previous change is still being applied. Please try again in a minute.",
         "previousFailed": "Your previous change could not be applied yet. We have been notified and will fix it; please contact support if you need it sooner.",
+        "refundPending": "A withdrawal or refund is in progress for this server. It can't be changed until that is finished.",
         "quoteChanged": "Your remaining runtime has changed since the page was loaded. Please check the updated numbers and confirm again.",
         "tierBlocked": "The selected tier no longer fits your server's usage. Delete files or backups and try again.",
         "applyFailed": "The change could not be applied. We have been notified and will take care of it.",
@@ -329,7 +332,7 @@
       },
       "intro": "You only redistribute the value of your remaining runtime: cheaper extends your server, more expensive shortens it.",
       "roundedNote": "rounded down to full days{hours, plural, =0 {} one { · # hour lost} other { · # hours lost}}",
-      "restartWarning": "Your server will be restarted immediately so the new limits apply. Connected players will be disconnected.",
+      "restartWarning": "If your server is online, it will be restarted immediately so the new limits apply. Connected players will be disconnected.",
       "totalNote": "No payment, nothing is refunded"
     }
   },
@@ -421,7 +424,35 @@
         "range": "Must be between {min} and {max}"
       },
       "minecraft": {
+        "serverSoftwareTab": "Server Software",
         "modpackTab": "Modpack (Beta)",
+        "flavor": {
+          "label": "Game Flavor",
+          "description": "Choose your server software (Paper, Vanilla, Fabric, etc.)",
+          "placeholder": "Select a flavor",
+          "current": "(current)"
+        },
+        "flavors": {
+          "vanilla": "Original Minecraft without mods or plugins",
+          "paper": "Recommended for plugins & best performance",
+          "purpur": "Paper-based with extra configuration options & plugins",
+          "spigot": "Classic plugin server",
+          "bukkit": "Classic plugin server (foundation of Spigot)",
+          "fabric": "Ideal for lightweight, modern mods & performance mods",
+          "forge": "Ideal for classic & large modpacks",
+          "neoforge": "Modern successor to Forge for current modpacks",
+          "quilt": "Fabric-compatible alternative for lightweight mods",
+          "sponge": "Dedicated platform for Sponge plugins & mods",
+          "bungeecord": "Proxy for linking multiple Minecraft servers",
+          "velocity": "Modern, fast proxy for server networks",
+          "waterfall": "Paper-based proxy (successor to BungeeCord)",
+          "folia": "Experimental multithreaded Paper fork for very large servers"
+        },
+        "version": {
+          "label": "Game Version",
+          "description": "Select the Minecraft version to run",
+          "placeholder": "Select version"
+        },
         "modpackBeta": {
           "title": "Modpack support is in beta",
           "description": "Installing a modpack is still an experimental feature. Some modpacks may fail to install correctly or behave unexpectedly. Please report any issues you run into."
@@ -556,7 +587,13 @@
       },
       "errors": {
         "loginFailed": "Login failed",
-        "unexpected": "Unexpected error"
+        "unexpected": "Unexpected error",
+        "twoFactorOAuthNotSupported": "This account has two-factor authentication enabled, so sign-in with Discord or Google is disabled. Please sign in with your email and password instead (or use \"Forgot your password?\" if you haven't set one yet).",
+        "oauthEmailNotVerified": "Your email address must be verified with Discord or Google before you can sign in.",
+        "oauthAccountNotLinked": "This social account could not be linked to an existing account. Make sure your email is verified on both accounts, or sign in with your existing method.",
+        "oauthEmailNotFound": "Your OAuth provider did not return an email address. Please ensure your account has a verified email and try again.",
+        "oauthCancelled": "Sign-in with your social provider was cancelled.",
+        "oauthFailed": "Social sign-in failed. Please try again or sign in with your email and password."
       },
       "twoFactor": {
         "title": "Two-Factor Authentication",
@@ -594,7 +631,10 @@
         "resetting": "Resetting..."
       },
       "success": {
-        "reset": "Your password has been updated. You can now log in."
+        "title": "Password updated",
+        "reset": "Your password has been updated. You can now log in.",
+        "redirecting": "Redirecting you to the login page...",
+        "goToLogin": "Go to login"
       },
       "errors": {
         "tokenMissing": "The reset token is missing. Please use the link from your email.",
@@ -689,7 +729,7 @@
       "oauthNotAvailable": {
         "title": "Password Change Not Available",
         "subtitle": "You are logged in with an OAuth provider.",
-        "description": "Since you're using social login, your password is managed by your OAuth provider. Please manage your password through your Google or Discord account settings.",
+        "description": "You don't have a password on this site because you sign in through an external provider.",
         "backButton": "Back to Profile"
       }
     }
@@ -767,9 +807,16 @@
       "refundedAmount": "Refunded",
       "totalRefunded": "Total refunded",
       "withdrawn": "Withdrawn",
-      "upgradeOrderExists": "This server has been upgraded since the original purchase.",
-      "upgradeOrderExistsDetail": "A self-service refund is not possible because there are subsequent upgrade orders linked to this server. Refunding the original order would also affect the upgrade you paid for. Please open a support ticket so we can handle this individually.",
-      "openSupportTicket": "Open Support Ticket"
+      "supportRequired": "Our support team handles this withdrawal.",
+      "supportReason": {
+        "FREE_CHANGE": "You changed this server for free after this order (downgrade or rebalance), so we can't process the withdrawal automatically.",
+        "PAID_ORDER": "There is a later order for this server, such as an upgrade or extension, so we can't process the withdrawal automatically."
+      },
+      "supportPrefilledEligible": "Your right of withdrawal still applies. Click \"Contact support\" and send the request: category, server and text are already filled in.",
+      "supportPrefilled": "Click \"Contact support\" and send the request: category, server and text are already filled in.",
+      "ticketMessage": "I hereby withdraw from order {order}. There is a later order for this server, so an automatic withdrawal is not possible.",
+      "ticketMessageFreeChange": "I hereby withdraw from order {order}. The server was changed for free after this order, so an automatic withdrawal is not possible.",
+      "openSupportTicket": "Contact support"
     },
     "withdrawal": {
       "requestWithdrawal": "Withdraw (Widerruf)",
@@ -865,7 +912,9 @@
       "passwordPlaceholder": "Your current password",
       "passwordStepDescription": "Confirm your password to start setting up two-factor authentication.",
       "continueButton": "Continue",
-      "oauthBlockedMessage": "You're signed in via {provider}. Two-factor authentication is only available for email/password accounts — sign in with your email and password to manage it."
+      "oauthBlockedMessage": "You're signed in via {provider}. Two-factor authentication is only available for email/password sign-in — enabling 2FA disables Discord and Google sign-in for your account. Sign in with your email and password to manage it.",
+      "oauthDisabledNotice": "Discord and Google sign-in are disabled while 2FA is active. Use your email or username, password, and authenticator app to sign in.",
+      "oauthDisabledSetupNotice": "While 2FA is enabled, Discord and Google sign-in will be disabled for this account so two-factor protection cannot be bypassed."
     },
     "sessions": {
       "title": "Active Sessions",
@@ -1413,7 +1462,7 @@
       },
       "dropZone": {
         "title": "Drop files here",
-        "description": "Upload one or more files to the current directory. Folders are not accepted here.",
+        "description": "Upload one or more files (up to {maxSize} MB each) to the current directory. Folders are not accepted here.",
         "filesOnlyBadge": "Files only",
         "rejectTitle": "Folders are not supported here",
         "rejectDescription": "Use FTP/SFTP access for folder uploads.",
@@ -1435,8 +1484,10 @@
       },
       "ftpPassword": {
         "dialogTitle": "Change FTP password",
+        "dialogTitleChanged": "FTP password changed",
         "dialogDescriptionSet": "Enter a new password or leave the fields blank to let us generate one for you.",
         "dialogDescriptionResult": "Copy the new password before closing this window.",
+        "dialogDescriptionChanged": "Your FTP password has been updated. You can now use it when connecting via FTP/SFTP.",
         "newPasswordLabel": "New password",
         "confirmPasswordLabel": "Confirm password",
         "copyButton": "Copy",
@@ -1444,7 +1495,7 @@
         "doneButton": "Done",
         "setPasswordButton": "Set password",
         "generatePasswordButton": "Generate password",
-        "warningText": "This password is only shown once. Store it somewhere safe before closing the dialog.",
+        "warningText": "Once you close this dialog, the generated password cannot be displayed again. You can always generate a new one if needed.",
         "errors": {
           "passwordMismatch": "Passwords do not match.",
           "passwordTooShort": "Password must be at least {min} characters.",
@@ -1454,7 +1505,8 @@
           "passwordCopied": "Password copied",
           "passwordCopiedDescription": "Paste it into your FTP client to sign in.",
           "passwordUpdated": "FTP password updated",
-          "passwordUpdatedDescription": "Use the password below when connecting via SFTP.",
+          "passwordUpdatedDescription": "Your new password is now active for FTP/SFTP connections.",
+          "passwordUpdatedGeneratedDescription": "Use the password below when connecting via SFTP.",
           "updateFailed": "Unable to update password",
           "copyFailed": "Unable to copy password"
         }
@@ -1464,6 +1516,12 @@
         "dialogDescription": "Files will be uploaded to {directory}",
         "selectFilesText": "Select from your device.",
         "chooseFilesButton": "Choose files",
+        "maxFileSizeInfo": "Maximum file size: {maxSize} MB per file.",
+        "sftpHint": "For larger files, please use SFTP (see FTP access details on the file manager page).",
+        "fileTooLargeTitle": "File too large",
+        "filesTooLargeTitle": "Files too large",
+        "fileTooLargeSingleDescription": "\"{fileName}\" ({fileSize}) exceeds the maximum upload size of {maxSize} MB and was not added.",
+        "fileTooLargeMultipleDescription": "{count} files exceed the maximum upload size of {maxSize} MB and were not added.",
         "selectedFilesLabel": "Selected files:",
         "totalLabel": "Total: {size}",
         "selectionLimitedMessage": "Only the first {maxFiles} files were selected. {omittedCount} file(s) were ignored.",
@@ -1553,6 +1611,14 @@
         "uploadCancelledDescription": "The active upload was stopped.",
         "uploadFailed": "Upload failed",
         "unableToUpload": "Unable to upload",
+        "uploadFileTooLarge": "File too large to upload",
+        "uploadFilesTooLarge": "Files too large to upload",
+        "uploadFileTooLargeSingleDescription": "\"{fileName}\" ({fileSize}) exceeds the {maxSize} MB limit. Please use SFTP to upload larger files.",
+        "uploadFileTooLargeMultipleDescription": "{count} files exceed the {maxSize} MB limit and were rejected. Please use SFTP to upload larger files.",
+        "uploadServerFileTooLargeDescription": "The upload exceeds the maximum allowed size of {maxSize} MB. Please use SFTP to upload larger files.",
+        "uploadBadRequestDescription": "The server rejected the upload (HTTP 400). Files larger than {maxSize} MB cannot be uploaded in the browser — please use SFTP instead.",
+        "uploadFailedWithStatus": "Upload failed with server error (HTTP {status}).",
+        "uploadNetworkErrorDescription": "Upload failed due to a network or server error. If you are uploading files larger than {maxSize} MB, please use SFTP.",
         "folderDropRejected": "Folder upload needs FTP/SFTP",
         "folderDropRejectedDescription": "The browser file manager only accepts individual files. Use the FTP/SFTP access details for complete folders."
       }
@@ -1667,6 +1733,15 @@
       "willExtendTo": "New expiry date: {date}",
       "button": "Extend for Free",
       "extending": "Extending...",
+      "cooldownButton": "Available in {time}",
+      "cooldownHint": "{hours, plural, one {You can only extend your server once per hour.} other {You can only extend your server once every # hours.}} Next extension available in {time}.",
+      "cooldownTime": {
+        "hoursMinutes": "{hours}h {minutes}m",
+        "hoursOnly": "{hours}h",
+        "minutesSeconds": "{minutes}m {seconds}s",
+        "minutesOnly": "{minutes}m",
+        "secondsOnly": "{seconds}s"
+      },
       "success": {
         "title": "Server Extended!",
         "description": "Your free server has been extended successfully."
@@ -1964,7 +2039,9 @@
     "preparing": "Preparing checkout…",
     "goBack": "← Go back",
     "previousUpgradePending": "Your previous upgrade is still being applied. Please try again in a minute.",
-    "previousUpgradeFailed": "Your previous upgrade could not be applied yet. We have been notified and will fix it; please contact support if you need it sooner."
+    "previousUpgradeFailed": "Your previous upgrade could not be applied yet. We have been notified and will fix it; please contact support if you need it sooner.",
+    "serverChanged": "Your server has been changed in the meantime. Please check the current configuration and price and try again.",
+    "refundPending": "A withdrawal or refund is in progress for this server. It can't be changed until that is finished."
   },
   "menu": {
     "games": "Games",

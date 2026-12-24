@@ -1,3 +1,4 @@
+import { withdrawalBlock } from '@/lib/refund/withdrawalSupport';
 import { auth } from '@/auth';
 import NotLoggedIn from '@/components/auth/NoAuthMessage';
 import { headers } from 'next/headers';
@@ -9,6 +10,11 @@ import { Euro } from '@/components/Euro';
 import { Separator } from '@/components/ui/separator';
 import { WithdrawableOrderItem } from './WithdrawableOrderItem';
 import { RefundHistoryItem } from './RefundHistoryItem';
+import {
+    isOrderEndingRefund,
+    openPaidOrderWhere,
+    activePaidOrderWhere,
+} from '@/lib/refund/activeOrders';
 import { WITHDRAWAL_WINDOW_DAYS } from '@/lib/refund/refundLogic';
 import { Link } from '@/i18n/navigation';
 
@@ -27,8 +33,8 @@ export async function WithdrawalContent() {
 
     const eligibleOrders = await prisma.gameServerOrder.findMany({
         where: {
+            ...openPaidOrderWhere(),
             userId,
-            status: { in: ['PAID', 'PARTIALLY_REFUNDED'] },
             type: { notIn: ['FREE_SERVER', 'DOWNGRADE'] },
             createdAt: { gte: withdrawalWindowDate },
         },
@@ -54,15 +60,22 @@ export async function WithdrawalContent() {
         orderBy: { createdAt: 'desc' },
     });
 
-    // Filter out orders where the user already used their withdrawal right
+    // Filter out orders where the user already used their withdrawal right or a refund ended the order
     const withdrawableOrders = eligibleOrders.filter((order) => {
         const hasUsedWithdrawal = order.refunds.some(
             (r) =>
-                r.isAutomatic &&
-                r.type === 'WITHDRAWAL' &&
-                (r.status === 'SUCCEEDED' || r.status === 'PENDING'),
+                isOrderEndingRefund(r) ||
+                (r.isAutomatic && (r.status === 'SUCCEEDED' || r.status === 'PENDING')),
         );
         return !hasUsedWithdrawal && order.refundStatus !== 'FULL';
+    });
+
+    // Orders followed by a later one on the same server go through support: say so right in the
+    // list instead of only after the click on "Withdraw".
+    const serverIds = withdrawableOrders.flatMap((order) => order.gameServerId ?? []);
+    const serverOrders = await prisma.gameServerOrder.findMany({
+        where: { ...activePaidOrderWhere(), gameServerId: { in: serverIds } },
+        select: { id: true, type: true, createdAt: true, gameServerId: true },
     });
 
     // Fetch all refunds for this user (completed, pending, failed)
@@ -120,6 +133,18 @@ export async function WithdrawalContent() {
                                     gameName={order.creationGameData.name}
                                     serverName={order.gameServer?.name ?? undefined}
                                     existingRefunds={order.refunds}
+                                    block={
+                                        order.gameServerId
+                                            ? withdrawalBlock(
+                                                  order,
+                                                  serverOrders.filter(
+                                                      (o) => o.gameServerId === order.gameServerId,
+                                                  ),
+                                              )
+                                            : null
+                                    }
+                                    orderReference={order.stripeInvoiceNumber ?? order.id}
+                                    ptServerId={order.gameServer?.ptServerId ?? null}
                                 />
                             ))
                         )}

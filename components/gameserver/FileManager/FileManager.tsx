@@ -28,6 +28,7 @@ import type { CreateEntryType, FileEntry, SortColumn, SortDirection } from './ty
 import {
     createFolder,
     getDownloadUrl,
+    isFileUploadError,
     isUploadAbortedError,
     listDirectory,
     readFile,
@@ -41,18 +42,34 @@ import { GameServer } from '@/models/gameServerModel';
 import { FtpAccessDetails } from './components/FtpAccessDetails';
 import { FtpPasswordDialog } from './components/FtpPasswordDialog';
 import { authClient } from '@/lib/auth-client';
-import { MAX_EDITABLE_FILE_SIZE, MAX_EDITABLE_FILE_SIZE_LABEL } from '@/app/GlobalConstants';
+import {
+    DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
+    MAX_EDITABLE_FILE_SIZE,
+    MAX_EDITABLE_FILE_SIZE_LABEL,
+} from '@/app/GlobalConstants';
+import { formatFileSize } from '@/lib/Pterodactyl/file-utils';
 import { useTranslations } from 'next-intl';
-import { limitFileList, MAX_UPLOAD_FILES } from './uploadLimits';
+import {
+    createFileList,
+    formatMaxUploadFileSizeMB,
+    MAX_UPLOAD_FILES,
+    type OversizedUploadFile,
+    partitionFilesBySize,
+    resolveMaxUploadFileSizeMB,
+} from './uploadLimits';
 
 interface FileManagerProps {
     apiKey: string;
     server: GameServer;
+    maxUploadFileSizeMB?: number;
 }
 
 type UploadState = {
     open: boolean;
     files: FileList | null;
+    oversizedFiles: OversizedUploadFile[];
+    omittedCount: number;
+    error: string | null;
     uploading: boolean;
     progress: number;
 };
@@ -87,6 +104,9 @@ const initialEditorState: FileEditorState = {
 const initialUploadState: UploadState = {
     open: false,
     files: null,
+    oversizedFiles: [],
+    omittedCount: 0,
+    error: null,
     uploading: false,
     progress: 0,
 };
@@ -208,8 +228,14 @@ const sorters: Record<SortColumn, (a: FileEntry, b: FileEntry) => number> = {
     createdAt: (a, b) => parseTimestamp(a.createdAt) - parseTimestamp(b.createdAt),
 };
 
-const FileManager = ({ server, apiKey }: FileManagerProps) => {
+const FileManager = ({
+    server,
+    apiKey,
+    maxUploadFileSizeMB = DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
+}: FileManagerProps) => {
     const { toast } = useToast();
+    const effectiveMaxUploadFileSizeMB = resolveMaxUploadFileSizeMB(maxUploadFileSizeMB);
+    const displayMaxUploadFileSizeMB = formatMaxUploadFileSizeMB(maxUploadFileSizeMB);
     const [currentPath, setCurrentPath] = useState<string>('/');
     const [entries, setEntries] = useState<FileEntry[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
@@ -519,35 +545,145 @@ const FileManager = ({ server, apiKey }: FileManagerProps) => {
         }
     };
 
-    const normalizeUploadSelection = (files: FileList) => {
-        if (files.length <= MAX_UPLOAD_FILES) {
-            return files;
+    const notifyOversizedFiles = (oversizedFiles: OversizedUploadFile[]) => {
+        if (oversizedFiles.length === 0) return;
+
+        if (oversizedFiles.length === 1) {
+            const [file] = oversizedFiles;
+            toast({
+                title: t('toasts.uploadFileTooLarge'),
+                description: t('toasts.uploadFileTooLargeSingleDescription', {
+                    fileName: file.name,
+                    fileSize: formatFileSize(file.size),
+                    maxSize: displayMaxUploadFileSizeMB,
+                }),
+                variant: 'destructive',
+            });
+            return;
         }
 
         toast({
-            title: t('toasts.uploadSelectionLimited'),
-            description: t('toasts.uploadSelectionLimitedDescription', {
-                maxFiles: MAX_UPLOAD_FILES,
-                omittedCount: files.length - MAX_UPLOAD_FILES,
+            title: t('toasts.uploadFilesTooLarge'),
+            description: t('toasts.uploadFileTooLargeMultipleDescription', {
+                count: oversizedFiles.length,
+                maxSize: displayMaxUploadFileSizeMB,
             }),
+            variant: 'destructive',
         });
+    };
 
-        return limitFileList(files);
+    const getUploadErrorMessage = (err: unknown): string => {
+        if (isFileUploadError(err)) {
+            switch (err.code) {
+                case 'FILE_TOO_LARGE':
+                    return t('toasts.uploadServerFileTooLargeDescription', {
+                        maxSize: displayMaxUploadFileSizeMB,
+                    });
+                case 'BAD_REQUEST':
+                    return (
+                        err.serverMessage ||
+                        t('toasts.uploadBadRequestDescription', {
+                            maxSize: displayMaxUploadFileSizeMB,
+                        })
+                    );
+                case 'NETWORK_ERROR':
+                    return t('toasts.uploadNetworkErrorDescription', {
+                        maxSize: displayMaxUploadFileSizeMB,
+                    });
+                case 'HTTP_ERROR':
+                    return (
+                        err.serverMessage ||
+                        t('toasts.uploadFailedWithStatus', { status: err.status })
+                    );
+            }
+        }
+
+        return err instanceof Error && err.message ? err.message : t('toasts.uploadFailed');
+    };
+
+    const normalizeUploadSelection = (files: FileList) => {
+        const { acceptedFiles, oversizedFiles } = partitionFilesBySize(
+            files,
+            effectiveMaxUploadFileSizeMB,
+        );
+        const oversizedSummaries: OversizedUploadFile[] = oversizedFiles.map((file) => ({
+            name: file.name,
+            size: file.size,
+        }));
+
+        if (acceptedFiles.length === 0) {
+            return {
+                files: null,
+                oversizedFiles: oversizedSummaries,
+                omittedCount: 0,
+            };
+        }
+
+        if (acceptedFiles.length > MAX_UPLOAD_FILES) {
+            const omittedCount = acceptedFiles.length - MAX_UPLOAD_FILES;
+            toast({
+                title: t('toasts.uploadSelectionLimited'),
+                description: t('toasts.uploadSelectionLimitedDescription', {
+                    maxFiles: MAX_UPLOAD_FILES,
+                    omittedCount,
+                }),
+            });
+
+            return {
+                files: createFileList(acceptedFiles.slice(0, MAX_UPLOAD_FILES)),
+                oversizedFiles: oversizedSummaries,
+                omittedCount,
+            };
+        }
+
+        return {
+            files: createFileList(acceptedFiles),
+            oversizedFiles: oversizedSummaries,
+            omittedCount: 0,
+        };
     };
 
     const handleFileSelect = (files: FileList | null) => {
+        if (!files || files.length === 0) {
+            setUploadState((state) => ({
+                ...state,
+                files: null,
+                oversizedFiles: [],
+                omittedCount: 0,
+                error: null,
+            }));
+            return;
+        }
+
+        const { files: validFiles, oversizedFiles, omittedCount } = normalizeUploadSelection(files);
         setUploadState((state) => ({
             ...state,
-            files: files ? normalizeUploadSelection(files) : null,
+            files: validFiles,
+            oversizedFiles,
+            omittedCount,
+            error: null,
         }));
     };
 
     const handleFilesDrop = (files: FileList) => {
         if (!canInteract || uploadState.uploading) return;
 
+        const { files: validFiles, oversizedFiles, omittedCount } = normalizeUploadSelection(files);
+
+        if (!validFiles) {
+            if (oversizedFiles.length > 0) {
+                notifyOversizedFiles(oversizedFiles);
+                setIsFtpDetailsOpen(true);
+            }
+            return;
+        }
+
         setUploadState({
             open: true,
-            files: normalizeUploadSelection(files),
+            files: validFiles,
+            oversizedFiles,
+            omittedCount,
+            error: null,
             uploading: false,
             progress: 0,
         });
@@ -576,7 +712,26 @@ const FileManager = ({ server, apiKey }: FileManagerProps) => {
             return;
         }
 
-        setUploadState((state) => ({ ...state, uploading: true, progress: 0 }));
+        const { acceptedFiles, oversizedFiles } = partitionFilesBySize(
+            uploadState.files,
+            effectiveMaxUploadFileSizeMB,
+        );
+        if (oversizedFiles.length > 0) {
+            const oversizedSummaries: OversizedUploadFile[] = oversizedFiles.map((file) => ({
+                name: file.name,
+                size: file.size,
+            }));
+            notifyOversizedFiles(oversizedSummaries);
+            setUploadState((state) => ({
+                ...state,
+                files: acceptedFiles.length > 0 ? createFileList(acceptedFiles) : null,
+                oversizedFiles: oversizedSummaries,
+                error: null,
+            }));
+            return;
+        }
+
+        setUploadState((state) => ({ ...state, uploading: true, progress: 0, error: null }));
 
         const request = uploadFiles(
             server.identifier,
@@ -611,17 +766,23 @@ const FileManager = ({ server, apiKey }: FileManagerProps) => {
                     ...state,
                     uploading: false,
                     progress: 0,
+                    error: null,
                 }));
                 return;
             }
 
-            const message = err instanceof Error ? err.message : t('toasts.uploadFailed');
+            const message = getUploadErrorMessage(err);
             toast({
                 title: t('toasts.unableToUpload'),
                 description: message,
                 variant: 'destructive',
             });
-            setUploadState((state) => ({ ...state, uploading: false, progress: 0 }));
+            setUploadState((state) => ({
+                ...state,
+                uploading: false,
+                progress: 0,
+                error: message,
+            }));
         } finally {
             if (activeUploadRef.current === request) {
                 activeUploadRef.current = null;
@@ -779,6 +940,7 @@ const FileManager = ({ server, apiKey }: FileManagerProps) => {
 
                 <FileDropZone
                     disabled={!canInteract || loading || uploadState.uploading}
+                    maxUploadFileSizeMB={effectiveMaxUploadFileSizeMB}
                     onFilesDrop={handleFilesDrop}
                     onFolderDrop={handleFolderDrop}
                 >
@@ -831,6 +993,10 @@ const FileManager = ({ server, apiKey }: FileManagerProps) => {
                 progress={uploadState.progress}
                 isUploading={uploadState.uploading}
                 files={uploadState.files}
+                maxUploadFileSizeMB={effectiveMaxUploadFileSizeMB}
+                oversizedFiles={uploadState.oversizedFiles}
+                omittedCount={uploadState.omittedCount}
+                uploadError={uploadState.error}
                 onOpenChange={handleUploadDialogOpen}
                 onFileSelect={handleFileSelect}
                 onAbort={handleAbortUpload}

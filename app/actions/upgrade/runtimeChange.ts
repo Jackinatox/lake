@@ -5,10 +5,11 @@ import { auth } from '@/auth';
 import { refuseIfSuspended } from '@/lib/gameserver/requireUnsuspended';
 import { logger } from '@/lib/logger';
 import { PAID_UPGRADE_DISABLED } from '@/lib/paidUpgrade';
+import { powerAfterUpgrade } from '@/lib/Pterodactyl/serverPower';
+import type { UpgradePreviousState } from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
 import prisma from '@/lib/prisma';
 import { applyUpgradeOrderWithRetry } from '@/lib/upgrade/applyUpgradeOrder';
 import { loadUpgradeContext } from '@/lib/upgrade/loadUpgradeContext';
-import { restartIfRunning } from '@/lib/upgrade/restartAfterChange';
 import {
     isValidHardware,
     quoteRuntimeChange,
@@ -17,17 +18,21 @@ import {
 } from '@/lib/upgrade/pricing';
 import {
     expireOpenUpgradeCheckouts,
-    findUnappliedServerChange,
-    type UnappliedOrderError,
+    findServerChangeBlock,
+    hasSameBuild,
+    lockServerChanges,
+    serverStateSelect,
+    type ServerChangeBlock,
 } from '@/lib/upgrade/serverChangeGuards';
 import { fetchServerUsage } from '@/lib/upgrade/serverUsage';
 import { tierBlockers } from '@/lib/upgrade/tierEligibility';
 import { runtimeChangeParamsSchema } from '@/lib/validation/order';
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import type { z } from 'zod';
 
 export type RuntimeChangeError =
-    | UnappliedOrderError
+    | ServerChangeBlock
     /** Server suspended, change disabled, invalid pick, or the server changed meanwhile */
     | 'NOT_ALLOWED'
     /** The pricier config would leave less than a day of runtime */
@@ -45,8 +50,8 @@ export type RuntimeChangeResult =
           success: true;
           newExpiresAt: string;
           deltaDays: number;
-          /** A running server was restarted so the new limits apply */
-          restarted: boolean;
+          /** CPU/RAM changed: the server restarts now if it is running */
+          restartsIfRunning: boolean;
       }
     | { success: false; error: RuntimeChangeError };
 
@@ -55,7 +60,7 @@ export type RuntimeChangeResult =
  * CPU, paid with runtime). The remaining value is kept and the expiry moves by whole days,
  * rounded down (`quoteRuntimeChange`). Recorded as a `DOWNGRADE` order (price 0, PAID) so the
  * order chain used by refunds and withdrawals stays complete, then applied right away with the
- * same code as a paid upgrade, and a running server is restarted so the new limits apply.
+ * same code as a paid upgrade, and a running server is restarted if its CPU/RAM changed.
  * See docs/server-upgrade.md.
  */
 export async function changeServerWithRuntimeAction(
@@ -111,23 +116,17 @@ export async function changeServerWithRuntimeAction(
         | { error: RuntimeChangeError; status?: RuntimeChangeStatus; deltaDays?: number }
         | { error?: undefined; order: GameServerOrder; quote: RuntimeChangeQuote };
     const outcome = await prisma.$transaction(async (tx): Promise<Outcome> => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`server-change:${server.id}`}))`;
+        await lockServerChanges(tx, server.id);
 
-        const unapplied = await findUnappliedServerChange(server.id, user.id, tx);
-        if (unapplied) return { error: unapplied };
+        const block = await findServerChangeBlock(server.id, user.id, tx);
+        if (block) return { error: block };
 
         const fresh = await tx.gameServer.findUniqueOrThrow({
             where: { id: server.id },
-            select: { expires: true, cpuPercent: true, ramMB: true, diskMB: true },
+            select: serverStateSelect,
         });
         // The context was read before the lock: refuse if the server changed in between.
-        if (
-            fresh.cpuPercent !== current.cpuPercent ||
-            fresh.ramMB !== current.ramMb ||
-            fresh.diskMB !== server.diskMB
-        ) {
-            return { error: 'NOT_ALLOWED' };
-        }
+        if (!hasSameBuild(fresh, server)) return { error: 'NOT_ALLOWED' };
 
         const quote = quoteRuntimeChange({
             pf: location,
@@ -167,6 +166,9 @@ export async function changeServerWithRuntimeAction(
                 // chain that refunds revert along (lib/refund/undoRefundedOrder.ts).
                 status: 'PAID',
                 paidAt: new Date(),
+                // Set here, not by the DB: its now() is the transaction start, i.e. before the
+                // lock was granted, and the order chain is sorted by this.
+                createdAt: new Date(),
             },
         });
         return { order, quote };
@@ -183,8 +185,9 @@ export async function changeServerWithRuntimeAction(
     // An upgrade checkout opened before this would apply its old spec on top of this change.
     await expireOpenUpgradeCheckouts(server.id, user.id);
 
+    let previous: UpgradePreviousState;
     try {
-        await applyUpgradeOrderWithRetry(order);
+        previous = await applyUpgradeOrderWithRetry(order);
     } catch (error) {
         logger.fatal('Runtime change could not be applied after all retries', 'GAME_SERVER', {
             userId: user.id,
@@ -206,15 +209,9 @@ export async function changeServerWithRuntimeAction(
         data: { provisioningStatus: 'SUBMITTED' },
     });
 
-    // The UI warns that the server restarts: the new CPU/RAM limits only apply after it.
-    const restarted = user.ptKey
-        ? await restartIfRunning({
-              ptServerId,
-              ptKey: user.ptKey,
-              userId: user.id,
-              gameServerId: server.id,
-          })
-        : false;
+    // The new CPU/RAM limits only apply after a restart (the UI warns about it). In `after()`:
+    // it can wait over a minute for a stopping server.
+    after(() => powerAfterUpgrade(order, previous));
 
     logger.info('Server changed with runtime', 'GAME_SERVER', {
         userId: user.id,
@@ -226,7 +223,6 @@ export async function changeServerWithRuntimeAction(
             deltaDays: quote.deltaDays,
             lostMs: Math.round(quote.lostMs),
             expiresAt: quote.newExpiresAt,
-            restarted,
         },
     });
 
@@ -234,6 +230,6 @@ export async function changeServerWithRuntimeAction(
         success: true,
         newExpiresAt: quote.newExpiresAt.toISOString(),
         deltaDays: quote.deltaDays,
-        restarted,
+        restartsIfRunning: cpuPercent !== current.cpuPercent || ramMb !== current.ramMb,
     };
 }

@@ -3,42 +3,113 @@ import 'server-only';
 import type { Prisma } from '@/app/client/generated/client';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
+import {
+    activePaidOrderWhere,
+    orderEndingRefundWhere,
+    SERVER_CHANGE_ORDER_TYPES,
+} from '@/lib/refund/activeOrders';
 import { stripe } from '@/lib/stripe';
-
-/** Order types that change a running server's build/expiry (see docs/server-upgrade.md). */
-export const SERVER_CHANGE_ORDER_TYPES = ['UPGRADE', 'DOWNGRADE'] as const;
+import { needsManualRetry, STALE_CHANGE_MS } from './staleChange';
 
 export type UnappliedOrderError = 'PREVIOUS_UPGRADE_PENDING' | 'PREVIOUS_UPGRADE_FAILED';
+export type ServerChangeBlock = UnappliedOrderError | 'REFUND_PENDING';
 
 /**
- * A paid upgrade/downgrade that is not applied yet (webhook still running, or FAILED until an
- * admin retries it) leaves the server row on its old spec/expiry: a new change would be priced
- * from that and, once applied, overwrite the earlier order. Returns the refusal code, if any.
+ * Serializes everything that adds to a server's order chain (free change, upgrade checkout,
+ * withdrawal/refund) until the transaction ends. Without it two requests could both pass their
+ * checks and then build on a state the other one is about to replace. Take it first, re-check
+ * inside, and never do HTTP calls while holding it.
  */
-export async function findUnappliedServerChange(
+export async function lockServerChanges(tx: Prisma.TransactionClient, gameServerId: string) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`server-change:${gameServerId}`}))`;
+}
+
+/**
+ * Why the server can't be changed right now, if there is a reason:
+ *
+ * - A paid upgrade/free change that is not applied yet (still running, or failed until an admin
+ *   retries it) leaves the server row on its old spec/expiry: a new change would be priced from
+ *   that and, once applied, overwrite the earlier order.
+ * - A withdrawal/refund in flight will revert or suspend the server once Stripe confirms it, which
+ *   would undo the new change.
+ */
+export async function findServerChangeBlock(
     gameServerId: string,
     userId: string,
     db: Prisma.TransactionClient = prisma,
-): Promise<UnappliedOrderError | null> {
-    const unapplied = await db.gameServerOrder.findFirst({
-        where: {
-            gameServerId,
-            type: { in: [...SERVER_CHANGE_ORDER_TYPES] },
-            status: 'PAID',
-            provisioningStatus: { not: 'SUBMITTED' },
-        },
-        select: { id: true, provisioningStatus: true },
-    });
-    if (!unapplied) return null;
+): Promise<ServerChangeBlock | null> {
+    const now = new Date();
+    const [unapplied, pendingRefund] = [
+        await db.gameServerOrder.findFirst({
+            where: {
+                ...activePaidOrderWhere(),
+                gameServerId,
+                type: { in: [...SERVER_CHANGE_ORDER_TYPES] },
+                provisioningStatus: { not: 'SUBMITTED' },
+                // A free change whose runtime is over can't be retried and nothing is owed for
+                // it, so it must not block the server forever.
+                NOT: { type: 'DOWNGRADE', expiresAt: { lte: now } },
+            },
+            select: { id: true, provisioningStatus: true, paidAt: true, createdAt: true },
+        }),
+        await db.refund.findFirst({
+            where: {
+                ...orderEndingRefundWhere(),
+                status: 'PENDING',
+                order: { gameServerId },
+                // Without a Stripe id the refund was never created there (the request failed) once
+                // the request itself is over: such a leftover must not block forever.
+                AND: {
+                    OR: [
+                        { stripeRefundId: { not: null } },
+                        { createdAt: { gte: new Date(now.getTime() - STALE_CHANGE_MS) } },
+                    ],
+                },
+            },
+            select: { id: true },
+        }),
+    ];
 
-    logger.info('Refused server change: previous change not applied yet', 'PAYMENT', {
+    const block: ServerChangeBlock | null = unapplied
+        ? needsManualRetry(unapplied, now)
+            ? 'PREVIOUS_UPGRADE_FAILED'
+            : 'PREVIOUS_UPGRADE_PENDING'
+        : pendingRefund
+          ? 'REFUND_PENDING'
+          : null;
+    if (!block) return null;
+
+    logger.info(`Refused server change: ${block}`, 'PAYMENT', {
         userId,
         gameServerId,
-        details: { orderId: unapplied.id, provisioningStatus: unapplied.provisioningStatus },
+        details: { orderId: unapplied?.id, refundId: pendingRefund?.id },
     });
-    return unapplied.provisioningStatus === 'FAILED'
-        ? 'PREVIOUS_UPGRADE_FAILED'
-        : 'PREVIOUS_UPGRADE_PENDING';
+    return block;
+}
+
+/** The fields a change is priced from. */
+export const serverStateSelect = {
+    expires: true,
+    cpuPercent: true,
+    ramMB: true,
+    diskMB: true,
+    backupCount: true,
+    allocations: true,
+    resourceTierId: true,
+} as const satisfies Prisma.GameServerSelect;
+
+type ServerState = Prisma.GameServerGetPayload<{ select: typeof serverStateSelect }>;
+
+/** Whether the server still has the build a quote was made for (the expiry is not compared). */
+export function hasSameBuild(a: ServerState, b: ServerState): boolean {
+    return (
+        a.cpuPercent === b.cpuPercent &&
+        a.ramMB === b.ramMB &&
+        a.diskMB === b.diskMB &&
+        a.backupCount === b.backupCount &&
+        a.allocations === b.allocations &&
+        a.resourceTierId === b.resourceTierId
+    );
 }
 
 /**

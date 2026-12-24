@@ -152,6 +152,8 @@ export function RuntimeChangeConfig({
               ? 'text-amber-700 dark:text-amber-400'
               : '';
 
+    // Only CPU and RAM need a restart to apply (`powerAfterUpgrade`)
+    const restartNeeded = cpuPercent !== current.cpuPercent || ramMb !== current.ramMb;
     const canApply = !loading && !selectedTierBlocked && quote.status === 'OK';
 
     const errorMessage = (error: RuntimeChangeError) => {
@@ -166,6 +168,8 @@ export function RuntimeChangeConfig({
                 return tr('error.quoteChanged');
             case 'TIER_BLOCKED':
                 return tr('error.tierBlocked');
+            case 'REFUND_PENDING':
+                return tr('error.refundPending');
             case 'APPLY_FAILED':
                 return tr('error.applyFailed');
             default:
@@ -201,7 +205,9 @@ export function RuntimeChangeConfig({
             toast({
                 title: tr('success.title'),
                 description: tr(
-                    result.restarted ? 'success.descriptionRestarted' : 'success.description',
+                    result.restartsIfRunning
+                        ? 'success.descriptionRestarted'
+                        : 'success.description',
                     { date: formatDate(new Date(result.newExpiresAt)) },
                 ),
             });
@@ -433,10 +439,14 @@ export function RuntimeChangeConfig({
                                     </p>
                                 )}
 
-                                <div className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
-                                    <RotateCcw className="h-4 w-4 shrink-0" />
-                                    <p className="leading-4 font-medium">{tr('restartWarning')}</p>
-                                </div>
+                                {restartNeeded && (
+                                    <div className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                                        <RotateCcw className="h-4 w-4 shrink-0" />
+                                        <p className="leading-4 font-medium">
+                                            {tr('restartWarning')}
+                                        </p>
+                                    </div>
+                                )}
                             </CardContent>
                             <CardFooter className="border-t pt-4 bg-muted/20 flex flex-col gap-3 font-semibold">
                                 <div className="flex justify-between items-center w-full text-lg">
@@ -495,9 +505,12 @@ export function RuntimeChangeConfig({
                                         ({deltaLabel})
                                     </span>
                                 </p>
-                                <p className="font-medium text-amber-700 dark:text-amber-400">
-                                    {tr('confirm.restart')}
-                                </p>
+                                {restartNeeded && (
+                                    <p className="font-medium text-amber-700 dark:text-amber-400">
+                                        {tr('confirm.restart')}
+                                    </p>
+                                )}
+                                <p>{tr('confirm.withdrawal')}</p>
                             </div>
                         </AlertDialogDescription>
                     </AlertDialogHeader>

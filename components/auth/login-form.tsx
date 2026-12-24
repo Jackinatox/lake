@@ -1,10 +1,12 @@
 'use client';
 
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
+import { resolveLoginOAuthErrorKey } from '@/lib/auth/oauthErrors';
 import { cn } from '@/lib/utils';
 import {
     AUTH_EMAIL_MAX_LENGTH,
@@ -12,23 +14,36 @@ import {
     loginFormSchema,
 } from '@/lib/validation/auth';
 import { getValidationMessage } from '@/lib/validation/common';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import { isDevServer } from '@/lib/devMode';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 
-export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) {
+interface LoginFormProps extends React.ComponentProps<'div'> {
+    initialError?: string | null;
+}
+
+export function LoginForm({ className, initialError, ...props }: LoginFormProps) {
     const t = useTranslations('RegisterLogin.login');
     const tr = useTranslations('RegisterLogin');
     const [identifier, setIdentifier] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const initialOAuthErrorKey = resolveLoginOAuthErrorKey(initialError);
+    const [oauthError, setOauthError] = useState<string | null>(
+        initialOAuthErrorKey ? t(`errors.${initialOAuthErrorKey}`) : null,
+    );
     const [loading, setLoading] = useState(false);
     const [turnstileToken, setTurnstileToken] = useState('');
     const turnstileRef = useRef<TurnstileInstance | undefined>(undefined);
+
+    useEffect(() => {
+        const errorKey = resolveLoginOAuthErrorKey(initialError);
+        setOauthError(errorKey ? t(`errors.${errorKey}`) : null);
+    }, [initialError, t]);
 
     const resetTurnstile = useCallback(() => {
         turnstileRef.current?.reset();
@@ -39,6 +54,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
         async (e: React.FormEvent<HTMLFormElement>) => {
             e.preventDefault();
             setError(null);
+            setOauthError(null);
             setLoading(true);
             try {
                 const parsed = loginFormSchema.parse({ identity: identifier, password });
@@ -73,9 +89,21 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
         [identifier, password, t, turnstileToken, resetTurnstile],
     );
 
-    const handleSocialSignIn = useCallback(async (provider: 'discord' | 'google') => {
-        authClient.signIn.social({ provider, callbackURL: '/gameserver' });
-    }, []);
+    const handleSocialSignIn = useCallback(
+        async (provider: 'discord' | 'google') => {
+            setOauthError(null);
+            setError(null);
+            const { error } = await authClient.signIn.social({
+                provider,
+                callbackURL: '/gameserver',
+                errorCallbackURL: '/login',
+            });
+            if (error) {
+                setOauthError(error.message || t('errors.oauthFailed'));
+            }
+        },
+        [t],
+    );
 
     return (
         <div className={cn('flex flex-col gap-5 w-full', className)} {...props}>
@@ -87,6 +115,13 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'div'>) 
                 <CardContent className="px-6 pb-6">
                     <form onSubmit={handleSubmit}>
                         <div className="flex flex-col gap-5">
+                            {oauthError && (
+                                <Alert variant="destructive">
+                                    <AlertCircle className="h-4 w-4" />
+                                    <AlertDescription>{oauthError}</AlertDescription>
+                                </Alert>
+                            )}
+
                             {/* OAuth buttons */}
                             <div className="flex flex-col gap-3">
                                 <Button

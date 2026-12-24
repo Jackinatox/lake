@@ -1,4 +1,5 @@
-import { GameServerOrder, Refund } from '@/app/client/generated/browser';
+import type { GameServerOrder, Refund } from '@/app/client/generated/browser';
+import { isOrderEndingRefund } from './activeOrders';
 
 /**
  * The maximum number of days after purchase that a user can exercise their
@@ -28,7 +29,7 @@ export function calculateWithdrawalEligibility(
         GameServerOrder,
         'price' | 'createdAt' | 'expiresAt' | 'status' | 'type' | 'refundStatus'
     >,
-    existingRefunds: Pick<Refund, 'amount' | 'status' | 'isAutomatic'>[],
+    existingRefunds: Pick<Refund, 'amount' | 'status' | 'isAutomatic' | 'type' | 'serverAction'>[],
 ) {
     const now = new Date();
     const createdAt = new Date(order.createdAt);
@@ -55,18 +56,32 @@ export function calculateWithdrawalEligibility(
         };
     }
 
-    // Users can only request ONE self-service withdrawal per order.
-    // For additional refunds, an admin must process them via the admin panel.
-    const hasExistingUserWithdrawal = existingRefunds.some(
-        (r) => r.isAutomatic && (r.status === 'SUCCEEDED' || r.status === 'PENDING'),
+    // Users can only request ONE self-service withdrawal per order, and cannot withdraw an order
+    // that already has an active admin-initiated withdrawal or server-ending refund.
+    // Partial goodwill refunds (type: 'REFUND', serverAction: 'NONE') keep the order eligible
+    // and are subtracted via `alreadyRefundedCents` below.
+    const activeRefunds = existingRefunds.filter(
+        (r) => r.status === 'SUCCEEDED' || r.status === 'PENDING',
     );
-    if (hasExistingUserWithdrawal) {
+    const hasExistingWithdrawal = activeRefunds.some(
+        (r) => r.type === 'WITHDRAWAL' || r.isAutomatic,
+    );
+    if (hasExistingWithdrawal) {
         return {
             eligible: false,
             refundableAmountCents: 0,
             usedDays: 0,
             totalDays: 0,
             reason: 'You have already exercised your right of withdrawal for this order. Please contact support for further assistance.',
+        };
+    }
+    if (activeRefunds.some(isOrderEndingRefund)) {
+        return {
+            eligible: false,
+            refundableAmountCents: 0,
+            usedDays: 0,
+            totalDays: 0,
+            reason: 'This order has already been reverted or ended by a refund. Please contact support for further assistance.',
         };
     }
 
