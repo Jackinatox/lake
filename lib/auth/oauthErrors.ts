@@ -32,5 +32,8 @@ export function resolveLoginOAuthErrorKey(rawError?: string | null): LoginOAuthE
     if (!normalized) {
         return null;
     }
-    return OAUTH_ERROR_KEY_MAP[normalized] ?? 'oauthFailed';
+    // `hasOwn`: `?error=constructor` would otherwise resolve to an inherited property.
+    return Object.hasOwn(OAUTH_ERROR_KEY_MAP, normalized)
+        ? OAUTH_ERROR_KEY_MAP[normalized]
+        : 'oauthFailed';
 }

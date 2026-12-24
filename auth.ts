@@ -146,17 +146,18 @@ export const auth = betterAuth({
             return validateOAuthUserInfo(data, buildOAuthPolicyDeps(context));
         },
     },
+    // No `requireEmailVerification` here: `validateUserInfo` above already refuses unverified
+    // provider emails. The option checks the *local* user instead and would lock out users with a
+    // linked provider whose local email was never verified.
     socialProviders: {
         discord: {
             clientId: process.env.DISCORD_CLIENT_ID!,
             clientSecret: process.env.DISCORD_CLIENT_SECRET!,
-            requireEmailVerification: true,
         },
         google: {
             clientId: process.env.GOOGLE_CLIENT_ID!,
             clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
             prompt: 'select_account',
-            requireEmailVerification: true,
         },
     },
     emailAndPassword: {

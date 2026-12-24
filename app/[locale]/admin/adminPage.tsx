@@ -11,13 +11,13 @@ import {
     Gamepad2Icon,
     History,
     KeyRound,
+    Mail,
     MessagesSquare,
     MonitorX,
     RefreshCw,
     Shield,
     SquarePlay,
     TableOfContents,
-    Ticket,
     Undo2,
     UsersIcon,
 } from 'lucide-react';
@@ -58,14 +58,8 @@ const sections: AdminSection[] = [
                 Icon: SquarePlay,
             },
             {
-                name: 'Tickets (legacy)',
-                description: 'Old contact form requests',
-                link: '/admin/tickets',
-                Icon: Ticket,
-            },
-            {
                 name: 'Support Inbox',
-                description: 'New ticket system: reply, notes, assign',
+                description: 'Manage tickets: reply, notes, assign',
                 link: '/admin/support',
                 Icon: MessagesSquare,
             },
@@ -113,6 +107,12 @@ const sections: AdminSection[] = [
                 description: 'Application & worker logs',
                 link: '/admin/logs',
                 Icon: FileText,
+            },
+            {
+                name: 'Emails',
+                description: 'Sent mail, failures & retries',
+                link: '/admin/emails',
+                Icon: Mail,
             },
             {
                 name: 'Job Status',

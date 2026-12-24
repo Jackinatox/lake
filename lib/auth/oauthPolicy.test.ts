@@ -37,6 +37,8 @@ describe('resolveLoginOAuthErrorKey', () => {
     test('falls back to oauthFailed for unknown error strings', () => {
         expect(resolveLoginOAuthErrorKey('something_else')).toBe('oauthFailed');
         expect(resolveLoginOAuthErrorKey('<script>alert(1)</script>')).toBe('oauthFailed');
+        expect(resolveLoginOAuthErrorKey('constructor')).toBe('oauthFailed');
+        expect(resolveLoginOAuthErrorKey('__proto__')).toBe('oauthFailed');
     });
 });
 
@@ -314,7 +316,6 @@ function createTestAuth(
             discord: {
                 clientId: 'discord-client-id',
                 clientSecret: 'discord-client-secret',
-                requireEmailVerification: true,
                 getUserInfo: async () => ({
                     user: {
                         name: discordProfile.name,
@@ -418,7 +419,7 @@ async function runDiscordOAuthFlow(auth: ReturnType<typeof createTestAuth>['auth
     return callbackRes;
 }
 
-describe('Better Auth 1.7.17 OAuth linking & 2FA integration', () => {
+describe('Better Auth OAuth linking & 2FA integration', () => {
     test('Case 1: rejects unverified Discord implicit link onto existing verified user', async () => {
         const now = new Date();
         const { auth, db } = createTestAuth(
@@ -655,5 +656,79 @@ describe('Better Auth 1.7.17 OAuth linking & 2FA integration', () => {
         expect(db.user).toHaveLength(1);
         expect(db.account).toHaveLength(1);
         expect(db.session).toHaveLength(1);
+    });
+
+    test('Case 7: signs in linked users whose local email is unverified', async () => {
+        for (const localEmail of ['linked@example.com', 'other@example.com']) {
+            const now = new Date();
+            const { auth, db } = createTestAuth(
+                {
+                    user: [
+                        {
+                            id: 'user-linked',
+                            name: 'Linked',
+                            email: localEmail,
+                            emailVerified: false,
+                            twoFactorEnabled: false,
+                            createdAt: now,
+                            updatedAt: now,
+                        },
+                    ],
+                    account: [
+                        {
+                            id: 'acc-linked-discord',
+                            accountId: 'discord-linked-1',
+                            providerId: 'discord',
+                            userId: 'user-linked',
+                            createdAt: now,
+                            updatedAt: now,
+                        },
+                    ],
+                },
+                {
+                    id: 'discord-linked-1',
+                    email: 'linked@example.com',
+                    emailVerified: true,
+                    name: 'Linked',
+                },
+            );
+
+            const res = await runDiscordOAuthFlow(auth);
+            expect(res.headers.get('location')).toBe('/gameserver');
+            expect(db.session).toHaveLength(1);
+        }
+    });
+
+    test('Case 8: does not link a verified Discord onto an unverified local account', async () => {
+        const now = new Date();
+        const { auth, db } = createTestAuth(
+            {
+                user: [
+                    {
+                        id: 'user-prehijack',
+                        name: 'PreHijack',
+                        email: 'user@example.com',
+                        emailVerified: false,
+                        twoFactorEnabled: false,
+                        createdAt: now,
+                        updatedAt: now,
+                    },
+                ],
+            },
+            {
+                id: 'discord-owner-1',
+                email: 'user@example.com',
+                emailVerified: true,
+                name: 'Owner',
+            },
+        );
+
+        const res = await runDiscordOAuthFlow(auth);
+        const location = res.headers.get('location') ?? '';
+        expect(new URL(location, 'http://localhost:3000').searchParams.get('error')).toBe(
+            'account_not_linked',
+        );
+        expect(db.account).toHaveLength(0);
+        expect(db.session).toHaveLength(0);
     });
 });

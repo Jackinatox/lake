@@ -26,11 +26,20 @@ interface UpdateFtpPasswordArgs {
     password?: string;
 }
 
-interface UpdateFtpPasswordResult {
-    success: boolean;
-    password?: string;
-    error?: string;
-}
+type UpdateFtpPasswordResult =
+    | {
+          success: true;
+          generated: true;
+          password: string;
+      }
+    | {
+          success: true;
+          generated: false;
+      }
+    | {
+          success: false;
+          error: string;
+      };
 
 export async function updateFtpPassword({
     serverIdentifier,
@@ -58,10 +67,9 @@ export async function updateFtpPassword({
     if (!gameServer) {
         return { success: false, error: 'Server not found.' };
     }
-    const trimmedPassword = password?.trim();
-
-    const finalPassword =
-        trimmedPassword && trimmedPassword.length > 0 ? trimmedPassword : generateRandomPassword();
+    const trimmedPassword = password?.trim() ?? '';
+    const wasGenerated = trimmedPassword.length === 0;
+    const finalPassword = wasGenerated ? generateRandomPassword() : trimmedPassword;
 
     if (
         finalPassword.length < FTP_PASSWORD_MIN_LENGTH ||
@@ -78,7 +86,11 @@ export async function updateFtpPassword({
         const panelUser = await adminClient.getUser(session.user.ptUserId.toString());
         await panelUser.setPassword(finalPassword);
 
-        return { success: true, password: finalPassword };
+        if (wasGenerated) {
+            return { success: true, generated: true, password: finalPassword };
+        }
+
+        return { success: true, generated: false };
     } catch (error) {
         const message = error instanceof Error ? error.message : 'Failed to update FTP password.';
         return { success: false, error: message };

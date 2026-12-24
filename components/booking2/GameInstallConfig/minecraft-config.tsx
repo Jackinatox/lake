@@ -26,6 +26,39 @@ export interface GameConfigProps {
     modpacksEnabled?: boolean; // Kill switch (KeyValue: minecraft_modpacks_enabled)
 }
 
+const KNOWN_FLAVOR_KEYS = new Set([
+    'vanilla',
+    'paper',
+    'purpur',
+    'spigot',
+    'bukkit',
+    'fabric',
+    'forge',
+    'neoforge',
+    'quilt',
+    'sponge',
+    'bungeecord',
+    'velocity',
+    'waterfall',
+    'folia',
+]);
+
+const FLAVOR_KEY_ALIASES: Record<string, string> = {
+    craftbukkit: 'bukkit',
+    papermc: 'paper',
+    spongevanilla: 'sponge',
+    spongeforge: 'sponge',
+};
+
+function getFlavorDescriptionKey(flavorName: string): string | null {
+    const normalized = flavorName
+        .trim()
+        .toLowerCase()
+        .replace(/[\s_-]+/g, '');
+    const key = FLAVOR_KEY_ALIASES[normalized] ?? normalized;
+    return KNOWN_FLAVOR_KEYS.has(key) ? key : null;
+}
+
 export const MinecraftConfigComponent = forwardRef(function MinecraftConfig(
     { game, onSubmit, initialConfig, eggId, modpacksEnabled = false }: GameConfigProps,
     ref,
@@ -180,28 +213,85 @@ export const MinecraftConfigComponent = forwardRef(function MinecraftConfig(
         },
     }));
 
+    const getFlavorDescription = (flavorName: string): string | null => {
+        const key = getFlavorDescriptionKey(flavorName);
+        if (!key) return null;
+        const messageKey = `minecraft.flavors.${key}`;
+        return t.has(messageKey) ? t(messageKey) : null;
+    };
+
+    const selectedFlavor = useMemo(
+        () => flavors.find((flavor) => flavor.egg_id === selectedEggId) ?? null,
+        [flavors, selectedEggId],
+    );
+    const selectedFlavorDescription = selectedFlavor
+        ? getFlavorDescription(selectedFlavor.name)
+        : null;
+
     const flavorSettings = (
         <>
             {/* Game Flavor Selection */}
             <ConfigSettingItem
                 id="flavor"
-                label="Game Flavor"
-                description="Choose the server software (Paper, Vanilla, etc.)"
+                label={t('minecraft.flavor.label')}
+                description={t('minecraft.flavor.description')}
+                footer={
+                    selectedFlavor && selectedFlavorDescription ? (
+                        <p id="flavor-description" className="text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">
+                                {selectedFlavor.name}:
+                            </span>{' '}
+                            {selectedFlavorDescription}
+                        </p>
+                    ) : undefined
+                }
             >
                 <Select
-                    value={selectedEggId?.toString() ?? ''}
+                    value={selectedFlavor ? selectedFlavor.egg_id.toString() : ''}
                     onValueChange={(value) => setSelectedFlavorId(Number(value))}
                     disabled={flavors.length === 0}
                 >
-                    <SelectTrigger className="w-40 md:w-48">
-                        <SelectValue placeholder="Select a flavor" />
+                    <SelectTrigger
+                        id="flavor"
+                        className="w-40 md:w-48"
+                        aria-describedby={
+                            selectedFlavor && selectedFlavorDescription
+                                ? 'flavor-description'
+                                : undefined
+                        }
+                    >
+                        <SelectValue placeholder={t('minecraft.flavor.placeholder')}>
+                            {selectedFlavor?.name}
+                        </SelectValue>
                     </SelectTrigger>
-                    <SelectContent>
-                        {flavors.map((flavor) => (
-                            <SelectItem key={flavor.egg_id} value={flavor.egg_id.toString()}>
-                                {flavor.name} {flavor.egg_id === eggId && '(current)'}
-                            </SelectItem>
-                        ))}
+                    <SelectContent align="end" className="w-[min(calc(100vw-2rem),22rem)]">
+                        {flavors.map((flavor) => {
+                            const flavorDescription = getFlavorDescription(flavor.name);
+                            return (
+                                <SelectItem
+                                    key={flavor.egg_id}
+                                    value={flavor.egg_id.toString()}
+                                    textValue={flavor.name}
+                                    className="cursor-pointer py-2"
+                                >
+                                    <div className="flex flex-col gap-0.5 text-left">
+                                        <span className="font-medium leading-tight">
+                                            {flavor.name}
+                                            {flavor.egg_id === eggId && (
+                                                <span className="ml-1 font-normal text-muted-foreground">
+                                                    {t('minecraft.flavor.current')}
+                                                </span>
+                                            )}
+                                        </span>
+                                        {flavorDescription && (
+                                            <span className="whitespace-normal text-xs font-normal leading-snug text-muted-foreground">
+                                                {flavorDescription}
+                                            </span>
+                                        )}
+                                    </div>
+                                </SelectItem>
+                            );
+                        })}
                     </SelectContent>
                 </Select>
             </ConfigSettingItem>
@@ -209,8 +299,8 @@ export const MinecraftConfigComponent = forwardRef(function MinecraftConfig(
             {/* Game Version Selection */}
             <ConfigSettingItem
                 id="version"
-                label="Game Version"
-                description="Select the Minecraft version to run"
+                label={t('minecraft.version.label')}
+                description={t('minecraft.version.description')}
             >
                 <Select
                     disabled={gameVersions.length === 0}
@@ -219,8 +309,8 @@ export const MinecraftConfigComponent = forwardRef(function MinecraftConfig(
                         setSelectedVersion(gameVersions.find((v) => v.version === value) || null)
                     }
                 >
-                    <SelectTrigger className="w-40 md:w-48">
-                        <SelectValue placeholder="Select version" />
+                    <SelectTrigger id="version" className="w-40 md:w-48">
+                        <SelectValue placeholder={t('minecraft.version.placeholder')} />
                     </SelectTrigger>
                     <SelectContent>
                         <SelectGroup>
@@ -252,7 +342,7 @@ export const MinecraftConfigComponent = forwardRef(function MinecraftConfig(
                     onValueChange={(value) => setInstallType(value as 'flavor' | 'modpack')}
                 >
                     <TabsList className="grid w-full grid-cols-2">
-                        <TabsTrigger value="flavor">Server Software</TabsTrigger>
+                        <TabsTrigger value="flavor">{t('minecraft.serverSoftwareTab')}</TabsTrigger>
                         <TabsTrigger value="modpack">{t('minecraft.modpackTab')}</TabsTrigger>
                     </TabsList>
                     <TabsContent value="flavor" className="mt-4 space-y-4 md:space-y-6">

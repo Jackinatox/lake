@@ -171,8 +171,10 @@ and the admin dialogs render it, so a moved end date is never silent.
 
 ## Admin UI — `app/[locale]/admin/gameservers/`
 
-`AdminServerActionsMenu.tsx` shows **Suspend Server** when free, or **Extend Suspension** +
-**Unsuspend Server** when suspended. The three dialogs live in `SuspensionDialogs.tsx`.
+`AdminServerActionsMenu.tsx` shows **Quarantine Server** when free, or **Extend Quarantine** +
+**Lift Quarantine** when quarantined. The three dialogs live in `SuspensionDialogs.tsx`. The
+admin UI says "quarantine" throughout (it is the only `SuspensionType`, so the dialog no longer
+shows a type picker); code, table and URL param keep the `suspension` name.
 The extend dialog states plainly that the user is **not** notified. `GameserversTable.tsx`
 adds a red "Suspended until …" line under the status pill and a *Suspension* filter
 (`?suspended=true`).
