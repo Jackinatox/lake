@@ -285,7 +285,8 @@
       "extendOnly": "Verlängerung um {days} Tage",
       "discount": "inkl. {percent} % Rabatt (−<amount></amount>)",
       "surcharge": "inkl. {percent} % Kurzzeitaufschlag (+<amount></amount>)",
-      "noRefund": "Upgrades werden für die Restlaufzeit Deines Servers berechnet, die Verlängerung zum vollen Preis. Eine Downgrade-Gutschrift wird mit der Verlängerung verrechnet, aber nicht ausgezahlt."
+      "noRefund": "Upgrades werden für die Restlaufzeit Deines Servers berechnet, die Verlängerung zum vollen Preis. Eine Downgrade-Gutschrift wird mit der Verlängerung verrechnet, aber nicht ausgezahlt.",
+      "restartWarning": "Dein Server wird nach dem Upgrade automatisch neu gestartet und ist dadurch kurz offline. Spieler auf dem Server werden getrennt."
     },
     "status": {
       "noChange": "Ändere Deine Konfiguration oder wähle eine Verlängerung.",

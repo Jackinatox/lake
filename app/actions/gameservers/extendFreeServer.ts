@@ -4,9 +4,11 @@ import { auth } from '@/auth';
 import prisma from '@/lib/prisma';
 
 import { headers } from 'next/headers';
+import { after } from 'next/server';
 import { getFreeTierConfigCached } from '@/lib/free-tier/config';
 import { logger } from '@/lib/logger';
 import { FREE_TIER_EXTEND_COOLDOWN_HOURS } from '@/app/GlobalConstants';
+import { startOrRestartAfterChange } from '@/lib/Pterodactyl/serverPower';
 import toggleSuspendGameServer from '@/lib/Pterodactyl/suspendServer/suspendServer';
 import { refuseIfSuspended, SERVER_SUSPENDED_MESSAGE } from '@/lib/gameserver/requireUnsuspended';
 import { GameServer } from '@/app/client/generated/browser';
@@ -104,6 +106,16 @@ export async function extendFreeServer(
                 status: 'ACTIVE',
             },
         });
+
+        // Suspending stopped the process and unsuspending does not start it again.
+        if (server.status === 'EXPIRED') {
+            after(() =>
+                startOrRestartAfterChange(server.id, {
+                    wasExpired: true,
+                    restartForNewLimits: false,
+                }),
+            );
+        }
 
         logger.info('Free server extended successfully', 'FREE_SERVER_EXTEND', {
             details: {

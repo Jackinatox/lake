@@ -1,11 +1,13 @@
 import 'server-only';
 
 import { logger } from '@/lib/logger';
+import { powerAfterUpgrade } from '@/lib/Pterodactyl/serverPower';
 import prisma from '@/lib/prisma';
 import upgradeGameServer, {
     type UpgradePreviousState,
 } from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
 import type { GameServerOrder } from '@/app/client/generated/browser';
+import { after } from 'next/server';
 import {
     activePaidOrderWhere,
     isOpenPaidOrder,
@@ -94,8 +96,9 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
         };
     }
 
+    let previous: UpgradePreviousState;
     try {
-        await upgradeGameServer(order);
+        previous = await upgradeGameServer(order);
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         await prisma.gameServerOrder.update({
@@ -109,6 +112,7 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
         where: { id: order.id },
         data: { provisioningStatus: 'SUBMITTED', errorText: null },
     });
+    after(() => powerAfterUpgrade(order, previous));
     logger.info('Failed upgrade applied by manual retry', 'PAYMENT', {
         userId: order.userId,
         gameServerId: order.gameServerId,

@@ -1,6 +1,6 @@
 import prisma from '@/lib/prisma';
 
-import type { GameServerOrder } from '@/app/client/generated/browser';
+import type { GameServer, GameServerOrder } from '@/app/client/generated/browser';
 import { logger } from '@/lib/logger';
 import { createPtClient } from '../ptAdminClient';
 import toggleSuspendGameServer from '../suspendServer/suspendServer';
@@ -12,13 +12,17 @@ export interface UpgradePreviousState {
     backupCount: number;
     allocations: number;
     expires: Date;
+    status: GameServer['status'];
+    /** An admin suspension kept the server frozen, so it must not be started either. */
+    suspensionBlocked: boolean;
 }
 
 /**
  * Applies a paid `UPGRADE` order (any up/downgrade and/or extension, see
  * docs/server-upgrade.md): sets the order's CPU/RAM/disk/backups/ports as the server's build in
  * Pterodactyl and takes over its expiry. The price and the usage checks for smaller tiers
- * already happened in `checkoutAction`.
+ * already happened in `checkoutAction`. Does not start or restart the server: callers do that with
+ * `powerAfterUpgrade` once the order is marked as applied.
  *
  * @remarks
  * This function does not perform user authentication. Ensure proper authentication
@@ -69,6 +73,11 @@ export default async function upgradeGameServer(
         // must not start running while the DB still says EXPIRED.
         const resumed = await toggleSuspendGameServer(gameServer.id, 'unsuspend');
 
+        // The helper swallows Pterodactyl errors and returns undefined. An expired server would
+        // stay frozen although its order looks applied, so fail (and retry) instead.
+        const wasExpired = gameServer.status === 'EXPIRED' || gameServer.expires <= new Date();
+        if (wasExpired && !resumed) throw new Error('Could not unsuspend the expired server');
+
         // The unsuspend guard refuses while the server is under an admin suspension, which is
         // correct — but the order is paid, so the upgrade is still recorded below. The status
         // goes to ACTIVE so that lifting the suspension later releases the server for real;
@@ -105,6 +114,8 @@ export default async function upgradeGameServer(
             backupCount: gameServer.backupCount,
             allocations: gameServer.allocations,
             expires: gameServer.expires,
+            status: gameServer.status,
+            suspensionBlocked: Boolean(resumed?.suspensionBlocked),
         };
     } catch (error) {
         // `error`, not `fatal`: callers retry (lib/upgrade/applyUpgradeOrder.ts) and log the

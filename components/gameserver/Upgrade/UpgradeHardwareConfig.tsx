@@ -3,13 +3,7 @@
 import { Euro } from '@/components/Euro';
 import ResourceTierSelector from '@/components/order/ResourceTierSelector';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Slider } from '@/components/ui/slider';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatVCores } from '@/lib/GlobalFunctions/formatVCores';
@@ -146,6 +140,11 @@ export function UpgradeHardwareConfig({
     );
 
     const canContinue = !loading && !selectedTierBlocked && quote.status === 'OK';
+
+    // The new CPU/RAM only reach a running server after a restart, which the upgrade does by
+    // itself (lib/Pterodactyl/serverPower.ts). An expired server is not running.
+    const restartNeeded =
+        !expired && (cpuPercent !== current.cpuPercent || ramMb !== current.ramMb);
 
     const handleContinue = () => {
         if (!canContinue || !selectedTier) return;
@@ -437,6 +436,11 @@ export function UpgradeHardwareConfig({
                                 {statusMessage && (
                                     <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
                                         {statusMessage}
+                                    </p>
+                                )}
+                                {restartNeeded && (
+                                    <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                                        {t('pricing.restartWarning')}
                                     </p>
                                 )}
                                 {/* Only relevant when something is charged or credited for the time left */}

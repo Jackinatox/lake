@@ -1,6 +1,7 @@
 import { logger } from '@/lib/logger';
 import { sendServerUpgradeNotification } from '@/lib/Notifications/telegram';
 import { provisionServerWithWorker } from '@/lib/Pterodactyl/createServers/provisionServer';
+import { powerAfterUpgrade } from '@/lib/Pterodactyl/serverPower';
 import type { UpgradePreviousState } from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
 import { applyUpgradeOrderWithRetry } from '@/lib/upgrade/applyUpgradeOrder';
 import { stripe } from '@/lib/stripe';
@@ -196,6 +197,8 @@ export async function provisionCheckoutSession(
                         data: { provisioningStatus: 'SUBMITTED' },
                     });
                     await notifyServerUpgrade(order.id, previous);
+                    // Last: it can wait over a minute for a stopping server.
+                    await powerAfterUpgrade(order, previous);
                     break;
                 }
                 case 'TO_PAYED':

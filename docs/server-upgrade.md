@@ -58,6 +58,17 @@ the disk usage can lag a few minutes. CPU/RAM bounds come from the location
    up as the **Upgrade failed** attention chip in `/admin/gameservers`. "Retry failed upgrade"
    in the row's actions menu (`retryFailedUpgradeOrder`) applies it again, but refuses if
    another paid order on the server came after it, because applying it would roll that order back.
+   **Power after applying:** suspending makes Wings stop the process and unsuspending does
+   *not* start it, so the webhook and the manual retry call `powerAfterUpgrade`
+   (`lib/Pterodactyl/serverPower.ts`, owner's `ptKey`, never throws) after the order is
+   `SUBMITTED`, because it can wait over a minute for a stopping server: an expired server is
+   started, a running/starting one is restarted when CPU or RAM changed (so the new limits and
+   the Java heap apply), an offline non-expired one is left alone. Skipped while an admin
+   suspension blocks the unsuspend or when the order's own expiry has passed. If an expired
+   server cannot be unsuspended, the attempt fails and is retried. `extendFreeServer` uses the same helper for an expired
+   server. The `?start=true` redirect from the return page stays as a fallback (it only starts
+   an offline server). `UpgradeHardwareConfig` warns about the restart (`upgrade.pricing.restartWarning`)
+   when CPU/RAM change on a non-expired server.
 4. Refund/withdrawal of an `UPGRADE` order: `revertToPreviousOrder` restores the previous
    order's build, expiry, `allocations` and `resourceTierId` (the quote resolves the current tier
    from that id first, so a stale id would credit a refunded tier). `requestUserWithdrawal`
