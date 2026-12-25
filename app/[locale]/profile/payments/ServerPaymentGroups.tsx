@@ -150,7 +150,18 @@ function OrderRow({ order }: { order: PaymentRow }) {
             <div className="col-start-1 row-start-1 min-w-0 truncate md:col-start-2">
                 {/* Free orders only live in the "free servers" section, the type adds nothing */}
                 {!isFreeServer && t(`orderType.${order.paymentType}`)}
-                {isDowngrade && order.orderExpiresAt && (
+                {order.unappliedChange && !isRefunded && (
+                    <span
+                        className={`ml-2 text-xs font-medium ${
+                            order.unappliedChange === 'FAILED'
+                                ? 'text-destructive'
+                                : 'text-muted-foreground'
+                        }`}
+                    >
+                        {t(`unappliedChange.${order.unappliedChange}`)}
+                    </span>
+                )}
+                {isDowngrade && !order.unappliedChange && order.orderExpiresAt && (
                     <span className="ml-2 text-xs text-muted-foreground">
                         {t('downgradeRunsUntil', {
                             date: formatOrderDate(order.orderExpiresAt, locale),

@@ -60,15 +60,18 @@ is added only when the server had already expired.
   rebalances that cost runtime. A refund of a `DOWNGRADE` is a no-op, it never shows a
   withdrawal or receipt button, and the withdrawal page skips it. The payment history shows it
   as "Free change · runs until …" with 0 €.
-- Race: an upgrade checkout paid right after a free change is **not** applied by the webhook
-  (`handleCheckoutSessionCompleted`, newer `DOWNGRADE` order exists). It becomes `FAILED`. An admin
-  refunds it with server action NONE.
+  While a change is not on the server it shows "being applied" / "not applied" instead of the date
+  (`getUnappliedChange` in `PaymentList.tsx`).
+- The client also sends the server state it showed (`basedOn`: expiry, CPU, RAM, tier). If any of
+  it changed, e.g. in a second tab, the action returns `QUOTE_CHANGED`: `acceptedDeltaDays` alone
+  only fixes the end date as long as the start is the same.
 
 ## Concurrency — `lib/upgrade/serverChangeGuards.ts`
 
 `lockServerChanges` (transaction-scoped advisory lock per server) is taken by everything that adds
 to a server's order chain: the free change, the upgrade checkout (when it creates its order, and
-again when it stores the Stripe session id) and the creation of a `Refund`. Each re-checks its
+again when it stores the Stripe session id), the webhook when it marks an upgrade as paid
+(`recordCheckoutSession`) and the creation of a `Refund`. Each re-checks its
 conditions inside, and no HTTP call happens while it is held. `findServerChangeBlock` refuses a
 change while
 
@@ -77,6 +80,20 @@ change while
   `lib/upgrade/staleChange.ts`, also used by the **Upgrade failed** chip and the manual retry);
 - a withdrawal or server-ending refund is in flight, or was confirmed less than a minute ago (the
   webhook reverts the server right after that): `REFUND_PENDING`.
+
+Open upgrade checkouts carry absolute values, so they are invalid once the server changes:
+
+- `expireOpenUpgradeCheckouts` closes them on a newer checkout, a free change, a withdrawal and a
+  server-ending admin refund (best effort, HTTP outside the lock).
+- One paid at that very moment is caught by the webhook: the checkout stores the state it was
+  priced on (`serverStateKey`) as `basedOn` in the Stripe session metadata, and
+  `findSupersedingChange` compares it under the lock. On a mismatch, or while another change or
+  refund is in progress, the order becomes `PAID` + `FAILED` with an `errorText` starting with
+  "Superseded:" and a fatal log. It is never applied and the manual retry refuses it: an admin
+  refunds it with server action NONE. Until then it blocks further changes of the server.
+- The payment is claimed with a conditional update (only from `PENDING`, `EXPIRED`,
+  `PAYMENT_FAILED`), so duplicate webhook deliveries neither provision twice nor turn a refunded
+  order back into `PAID`.
 
 The checkout returns `SERVER_CHANGED` if the server or its expiry changed since the quote. The
 manual retry refuses an order whose own `expiresAt` has passed (it would reactivate the server):

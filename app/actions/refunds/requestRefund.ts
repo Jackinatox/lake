@@ -8,7 +8,7 @@ import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
 import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
 import { withdrawalBlock, type WithdrawalBlock } from '@/lib/refund/withdrawalSupport';
 import { stripe } from '@/lib/stripe';
-import { lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
+import { expireOpenUpgradeCheckouts, lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
 import { refundRequestSchema } from '@/lib/validation/order';
 import type { Prisma } from '@/app/client/generated/client';
 import Stripe from 'stripe';
@@ -145,6 +145,11 @@ export async function requestUserWithdrawal(orderId: string): Promise<
         if (refundRecord === 'BLOCKED') return blockedByLaterOrder;
         if (refundRecord === 'NOT_OPEN') {
             return { success: false, message: 'A withdrawal of this order is already in progress' };
+        }
+
+        // An upgrade checkout that is still open was priced on the state this refund undoes.
+        if (order.gameServerId) {
+            await expireOpenUpgradeCheckouts(order.gameServerId, order.userId);
         }
 
         // Create the Stripe refund with idempotency key

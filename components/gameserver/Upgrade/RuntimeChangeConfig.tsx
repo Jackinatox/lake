@@ -196,6 +196,12 @@ export function RuntimeChangeConfig({
                 ramMb,
                 resourceTierId: selectedTier.id,
                 acceptedDeltaDays: quote.deltaDays,
+                basedOn: {
+                    expiresAt: oldExpiry,
+                    cpuPercent: current.cpuPercent,
+                    ramMb: current.ramMb,
+                    resourceTierId: currentTier.id,
+                },
             });
             if (!result.success) {
                 toast({

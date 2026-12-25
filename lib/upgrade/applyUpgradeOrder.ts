@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import upgradeGameServer, {
     type UpgradePreviousState,
 } from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
+import { isSuperseded } from './serverState';
 import { needsManualRetry } from './staleChange';
 import type { GameServerOrder } from '@/app/client/generated/browser';
 import { after } from 'next/server';
@@ -77,6 +78,10 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
                     ? 'Order was withdrawn or reverted by a refund'
                     : `Order is ${order.status}, not an active paid order`,
         };
+    }
+    // A refund or another change replaced the state it was priced for (`findSupersedingChange`)
+    if (isSuperseded(order)) {
+        return { success: false, error: order.errorText ?? 'Superseded' };
     }
     if (!needsManualRetry(order)) {
         return {

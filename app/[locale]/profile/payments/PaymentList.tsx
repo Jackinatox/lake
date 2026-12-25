@@ -13,6 +13,22 @@ import { FreeServerSection } from './FreeServerSection';
 import { Separator } from '@/components/ui/separator';
 import { hasGameIcon } from '@/lib/gameIcons';
 import { isOrderEndingRefund } from '@/lib/refund/activeOrders';
+import { needsManualRetry } from '@/lib/upgrade/staleChange';
+import type { GameServerOrder } from '@/app/client/generated/client';
+
+/**
+ * A change that is paid (or free) but not on the server. Paid upgrades only when they failed for
+ * good: older ones were never marked as applied.
+ */
+function getUnappliedChange(
+    order: Pick<GameServerOrder, 'type' | 'provisioningStatus' | 'paidAt' | 'createdAt'>,
+): PaymentRow['unappliedChange'] {
+    if (order.type === 'UPGRADE') {
+        return order.provisioningStatus === 'FAILED' ? 'FAILED' : undefined;
+    }
+    if (order.type !== 'DOWNGRADE' || order.provisioningStatus === 'SUBMITTED') return undefined;
+    return needsManualRetry(order) ? 'FAILED' : 'PENDING';
+}
 
 async function PaymentList() {
     const session = await auth.api.getSession({
@@ -103,6 +119,7 @@ async function PaymentList() {
             .filter((r) => r.status === 'SUCCEEDED')
             .reduce((sum, r) => sum + r.amount, 0),
         orderExpiresAt: pay.type === 'DOWNGRADE' ? pay.expiresAt : undefined,
+        unappliedChange: getUnappliedChange(pay),
         hasUserRefund: pay.refunds.some(
             (r) => r.type === 'WITHDRAWAL' && (r.status === 'SUCCEEDED' || r.status === 'PENDING'),
         ),

@@ -24,11 +24,11 @@ import { fetchServerUsage } from '@/lib/upgrade/serverUsage';
 import {
     expireOpenUpgradeCheckouts,
     findServerChangeBlock,
-    hasSameBuild,
     lockServerChanges,
     serverStateSelect,
     type ServerChangeBlock,
 } from '@/lib/upgrade/serverChangeGuards';
+import { hasSameBuild, serverStateKey } from '@/lib/upgrade/serverState';
 import { tierBlockers } from '@/lib/upgrade/tierEligibility';
 import {
     extendedExpiry,
@@ -60,10 +60,13 @@ type CreateCheckoutSessionParams = {
     endDate: Date;
     /** When the Stripe session stops accepting payment (Stripe default: 24 h, minimum 30 min) */
     expiresAt?: Date;
+    /** Upgrades: `serverStateKey` the price is based on, checked again when it is paid */
+    basedOn?: string;
 };
 
 async function createCheckoutSession(params: CreateCheckoutSessionParams) {
-    const { lineItems, orderId, stripeUserId, locale, startDate, endDate, expiresAt } = params;
+    const { lineItems, orderId, stripeUserId, locale, startDate, endDate, expiresAt, basedOn } =
+        params;
 
     const formatDate = (d: Date) =>
         d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -103,7 +106,7 @@ async function createCheckoutSession(params: CreateCheckoutSessionParams) {
                 quantity: 1,
             },
         ],
-        metadata: { orderId },
+        metadata: { orderId, ...(basedOn && { basedOn }) },
         tax_id_collection: { enabled: false },
         automatic_tax: { enabled: false },
         customer: stripeUserId,
@@ -428,10 +431,11 @@ async function checkoutServerChange(
         startDate: now,
         endDate: order.expiresAt,
         expiresAt: new Date(now.getTime() + UPGRADE_SESSION_TTL_MS),
+        basedOn: serverStateKey(server),
     });
 
-    // While the session was being created this order had no session id yet, so a newer change could
-    // not expire it (`expireOpenUpgradeCheckouts`). Either it sees the id now, or we see it here.
+    // While the session was being created this order had no session id yet, so a newer change or
+    // a refund could not expire it (`expireOpenUpgradeCheckouts`). Either it sees the id now, or we see it here.
     const superseded = await prisma.$transaction(async (tx) => {
         await lockServerChanges(tx, server.id);
         await tx.gameServerOrder.update({
@@ -441,7 +445,10 @@ async function checkoutServerChange(
                 stripeClientSecret: stripeSession.client_secret,
             },
         });
-        return tx.gameServerOrder.findFirst({
+        // A refund that is in progress, or another change
+        const refundOrChange = await findServerChangeBlock(server.id, userId, tx);
+        if (refundOrChange) return refundOrChange;
+        const newer = await tx.gameServerOrder.findFirst({
             where: {
                 gameServerId: server.id,
                 type: { in: ['UPGRADE', 'DOWNGRADE'] },
@@ -450,12 +457,13 @@ async function checkoutServerChange(
             },
             select: { id: true },
         });
+        return newer?.id ?? null;
     });
     if (superseded) {
         logger.info('Upgrade checkout superseded while it was being created', 'PAYMENT', {
             userId,
             gameServerId: server.id,
-            details: { orderId: order.id, newerOrderId: superseded.id },
+            details: { orderId: order.id, supersededBy: superseded },
         });
         // The `checkout.session.expired` webhook then marks the order EXPIRED.
         await stripe.checkout.sessions.expire(stripeSession.id);

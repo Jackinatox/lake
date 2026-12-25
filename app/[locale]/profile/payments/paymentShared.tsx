@@ -39,6 +39,8 @@ export type PaymentRow = {
     hasUserRefund?: boolean;
     /** Expiry the order set: shown for free downgrades, which convert time instead of money. */
     orderExpiresAt?: Date;
+    /** An upgrade or free change that is not (or not yet) applied to the server. */
+    unappliedChange?: 'PENDING' | 'FAILED';
     /** An active withdrawal or SHORTEN/SUSPEND refund has ended this order. */
     isOrderEnded?: boolean;
 };

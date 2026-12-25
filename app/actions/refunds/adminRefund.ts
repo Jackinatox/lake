@@ -7,7 +7,8 @@ import { stripe } from '@/lib/stripe';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
 import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
 import { adminRefundSchema, refundRequestSchema } from '@/lib/validation/order';
-import { lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
+import { isOrderEndingRefund } from '@/lib/refund/activeOrders';
+import { expireOpenUpgradeCheckouts, lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
 import Stripe from 'stripe';
 import { headers } from 'next/headers';
 import { RefundServerAction, RefundType } from '@/app/client/generated/browser';
@@ -92,6 +93,11 @@ export async function adminRefund(
                 },
             });
         });
+
+        // An upgrade checkout that is still open was priced on the state this refund undoes.
+        if (isOrderEndingRefund({ status: 'PENDING', type, serverAction }) && order.gameServerId) {
+            await expireOpenUpgradeCheckouts(order.gameServerId, order.userId);
+        }
 
         // Create the Stripe refund
         const refundParams: Stripe.RefundCreateParams = {

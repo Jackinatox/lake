@@ -198,6 +198,13 @@ export const runtimeChangeParamsSchema = z.object({
     cpuPercent: integerRangeSchema('CPU', 100, 3_200),
     ramMb: integerRangeSchema('RAM', 512, 262_144),
     acceptedDeltaDays: integerRangeSchema('Accepted runtime change', -100_000, 100_000),
+    /** The server as shown when the user confirmed: `acceptedDeltaDays` is relative to it */
+    basedOn: z.object({
+        expiresAt: z.coerce.date(),
+        cpuPercent: z.number().int(),
+        ramMb: z.number().int(),
+        resourceTierId: z.number().int(),
+    }),
 });
 
 export const checkoutToPayedParamsSchema = z.object({

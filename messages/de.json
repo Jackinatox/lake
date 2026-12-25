@@ -337,7 +337,7 @@
         "pending": "Deine vorherige Änderung wird gerade noch angewendet. Bitte versuche es in einer Minute erneut.",
         "previousFailed": "Deine vorherige Änderung konnte noch nicht angewendet werden. Wir wurden benachrichtigt und kümmern uns darum; melde Dich beim Support, wenn es eilt.",
         "refundPending": "Für diesen Server läuft gerade ein Widerruf oder eine Erstattung. Bis das abgeschlossen ist, kann er nicht geändert werden.",
-        "quoteChanged": "Deine Restlaufzeit hat sich seit dem Laden der Seite geändert. Bitte prüfe die neuen Werte und bestätige erneut.",
+        "quoteChanged": "Dein Server oder seine Restlaufzeit hat sich seit dem Laden der Seite geändert. Bitte prüfe die neuen Werte und bestätige erneut.",
         "tierBlocked": "Das gewählte Tier passt nicht mehr zur Belegung Deines Servers. Lösche Dateien oder Backups und versuche es erneut.",
         "applyFailed": "Die Änderung konnte nicht angewendet werden. Wir wurden benachrichtigt und kümmern uns darum.",
         "notAllowed": "Diese Änderung ist gerade nicht möglich. Lade die Seite neu und versuche es erneut."
@@ -855,7 +855,11 @@
       "ticketMessageFreeChange": "Hiermit widerrufe ich die Bestellung {order}. Der Server wurde nach der Bestellung kostenlos geändert, daher ist kein automatischer Widerruf möglich.",
       "openSupportTicket": "Support kontaktieren"
     },
-    "downgradeRunsUntil": "läuft bis {date}"
+    "downgradeRunsUntil": "läuft bis {date}",
+    "unappliedChange": {
+        "PENDING": "wird angewendet",
+        "FAILED": "nicht angewendet"
+    }
   },
   "profile": {
     "tabs": {

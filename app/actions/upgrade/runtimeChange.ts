@@ -19,11 +19,11 @@ import {
 import {
     expireOpenUpgradeCheckouts,
     findServerChangeBlock,
-    hasSameBuild,
     lockServerChanges,
     serverStateSelect,
     type ServerChangeBlock,
 } from '@/lib/upgrade/serverChangeGuards';
+import { hasSameBuild } from '@/lib/upgrade/serverState';
 import { fetchServerUsage } from '@/lib/upgrade/serverUsage';
 import { tierBlockers } from '@/lib/upgrade/tierEligibility';
 import { runtimeChangeParamsSchema } from '@/lib/validation/order';
@@ -37,7 +37,7 @@ export type RuntimeChangeError =
     | 'NOT_ALLOWED'
     /** The pricier config would leave less than a day of runtime */
     | 'TOO_LITTLE_TIME'
-    /** The new expiry differs from the one the user accepted (time passed, prices changed) */
+    /** The offer the user accepted is outdated (server changed, time passed, prices changed) */
     | 'QUOTE_CHANGED'
     /** A smaller tier does not fit the current disk usage / backups / ports */
     | 'TIER_BLOCKED'
@@ -69,7 +69,7 @@ export async function changeServerWithRuntimeAction(
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session) throw new Error('Not authenticated');
     const user = session.user;
-    const { ptServerId, resourceTierId, cpuPercent, ramMb, acceptedDeltaDays } =
+    const { ptServerId, resourceTierId, cpuPercent, ramMb, acceptedDeltaDays, basedOn } =
         runtimeChangeParamsSchema.parse(params);
 
     if (PAID_UPGRADE_DISABLED) return { success: false, error: 'NOT_ALLOWED' };
@@ -125,8 +125,18 @@ export async function changeServerWithRuntimeAction(
             where: { id: server.id },
             select: serverStateSelect,
         });
-        // The context was read before the lock: refuse if the server changed in between.
-        if (!hasSameBuild(fresh, server)) return { error: 'NOT_ALLOWED' };
+        // The user confirmed an offer for the server as their page showed it. After any other
+        // change even a bigger shift can end earlier than the date they accepted, so they have to
+        // confirm again. The context was read before the lock, hence both comparisons.
+        if (
+            !hasSameBuild(fresh, server) ||
+            fresh.expires.getTime() !== basedOn.expiresAt.getTime() ||
+            current.cpuPercent !== basedOn.cpuPercent ||
+            current.ramMb !== basedOn.ramMb ||
+            currentTier.id !== basedOn.resourceTierId
+        ) {
+            return { error: 'QUOTE_CHANGED' };
+        }
 
         const quote = quoteRuntimeChange({
             pf: location,

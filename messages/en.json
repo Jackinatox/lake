@@ -325,7 +325,7 @@
         "pending": "Your previous change is still being applied. Please try again in a minute.",
         "previousFailed": "Your previous change could not be applied yet. We have been notified and will fix it; please contact support if you need it sooner.",
         "refundPending": "A withdrawal or refund is in progress for this server. It can't be changed until that is finished.",
-        "quoteChanged": "Your remaining runtime has changed since the page was loaded. Please check the updated numbers and confirm again.",
+        "quoteChanged": "Your server or its remaining runtime has changed since the page was loaded. Please check the updated numbers and confirm again.",
         "tierBlocked": "The selected tier no longer fits your server's usage. Delete files or backups and try again.",
         "applyFailed": "The change could not be applied. We have been notified and will take care of it.",
         "notAllowed": "This change is not possible right now. Reload the page and try again."
@@ -843,7 +843,11 @@
       "ticketMessageFreeChange": "I hereby withdraw from order {order}. The server was changed for free after this order, so an automatic withdrawal is not possible.",
       "openSupportTicket": "Contact support"
     },
-    "downgradeRunsUntil": "runs until {date}"
+    "downgradeRunsUntil": "runs until {date}",
+    "unappliedChange": {
+        "PENDING": "being applied",
+        "FAILED": "not applied"
+    }
   },
   "profile": {
     "tabs": {

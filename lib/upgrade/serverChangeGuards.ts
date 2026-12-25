@@ -9,6 +9,7 @@ import {
     SERVER_CHANGE_ORDER_TYPES,
 } from '@/lib/refund/activeOrders';
 import { stripe } from '@/lib/stripe';
+import { serverStateKey, type ServerState } from './serverState';
 import { needsManualRetry, STALE_CHANGE_MS } from './staleChange';
 
 /** Time the webhook gets to revert the server after it marked the refund as succeeded. */
@@ -99,7 +100,6 @@ export async function findServerChangeBlock(
     return block;
 }
 
-/** The fields a change is priced from. */
 export const serverStateSelect = {
     expires: true,
     cpuPercent: true,
@@ -108,25 +108,40 @@ export const serverStateSelect = {
     backupCount: true,
     allocations: true,
     resourceTierId: true,
-} as const satisfies Prisma.GameServerSelect;
+} as const satisfies Record<keyof ServerState, true>;
 
-type ServerState = Prisma.GameServerGetPayload<{ select: typeof serverStateSelect }>;
+/**
+ * Whether a paid upgrade can no longer be applied because its server is not in the state it was
+ * priced for: an upgrade order carries absolute values, so applying it would restore runtime or
+ * hardware that was refunded or converted meanwhile. Call it under `lockServerChanges`, before the
+ * order is marked as paid. `basedOn` is the `serverStateKey` from the Stripe session (missing on
+ * sessions created before it was introduced).
+ *
+ * @returns the reason, or null if the order may be applied
+ */
+export async function findSupersedingChange(
+    order: { id: string; gameServerId: string; userId: string },
+    basedOn: string | undefined,
+    tx: Prisma.TransactionClient,
+): Promise<string | null> {
+    // Also covers a change that is recorded but not written to the server row yet
+    const block = await findServerChangeBlock(order.gameServerId, order.userId, tx);
+    if (block) return `another change or refund of the server is in progress (${block})`;
 
-/** Whether the server still has the build a quote was made for (the expiry is not compared). */
-export function hasSameBuild(a: ServerState, b: ServerState): boolean {
-    return (
-        a.cpuPercent === b.cpuPercent &&
-        a.ramMB === b.ramMB &&
-        a.diskMB === b.diskMB &&
-        a.backupCount === b.backupCount &&
-        a.allocations === b.allocations &&
-        a.resourceTierId === b.resourceTierId
-    );
+    if (!basedOn) return null;
+    const server = await tx.gameServer.findUniqueOrThrow({
+        where: { id: order.gameServerId },
+        select: serverStateSelect,
+    });
+    return serverStateKey(server) === basedOn
+        ? null
+        : 'the server was changed or refunded after this checkout was opened';
 }
 
 /**
  * Closes every open upgrade checkout of the server: each was priced against the config it saw
- * then, so paying it after a newer change would charge (and apply) the wrong thing.
+ * then, so paying it after a newer change or a refund would charge (and apply) the wrong thing.
+ * Best effort: a session that is being paid right now is caught by `findSupersedingChange`.
  */
 export async function expireOpenUpgradeCheckouts(gameServerId: string, userId: string) {
     const open = await prisma.gameServerOrder.findMany({
