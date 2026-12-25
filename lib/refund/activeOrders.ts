@@ -14,6 +14,12 @@ export const PAID_ORDER_STATUSES = [
     'PARTIALLY_REFUNDED',
 ] as const satisfies readonly OrderStatus[];
 
+/** Order types that change a running server's build/expiry (see docs/server-upgrade.md). */
+export const SERVER_CHANGE_ORDER_TYPES = [
+    'UPGRADE',
+    'DOWNGRADE',
+] as const satisfies readonly OrderType[];
+
 /** Refund statuses that are either in flight or already settled (i.e. not FAILED / CANCELED). */
 export const ACTIVE_REFUND_STATUSES = [
     'PENDING',
@@ -97,10 +103,10 @@ export function openPaidOrderWhere(): Prisma.GameServerOrderWhereInput {
 
 /**
  * Prisma `where` fragment for orders whose spec and expiry are actually effective on the server:
- * `activePaidOrderWhere()`, additionally excluding unapplied `UPGRADE` orders (`provisioningStatus`
- * `PENDING` or `FAILED`) that were never written to Pterodactyl / `GameServer`.
+ * `activePaidOrderWhere()`, additionally excluding unapplied `UPGRADE` / `DOWNGRADE` orders
+ * (`provisioningStatus` `PENDING` or `FAILED`) that were never written to Pterodactyl / `GameServer`.
  *
- * Non-`UPGRADE` orders (`CONFIGURED`, `NEW`, `PACKAGE`, `RENEW`, `FREE_SERVER`) are kept
+ * All other orders (`CONFIGURED`, `NEW`, `PACKAGE`, `RENEW`, `FREE_SERVER`) are kept
  * regardless of `provisioningStatus` because `FREE_SERVER` and legacy pre-migration creation
  * orders carry `provisioningStatus: 'PENDING'`.
  */
@@ -108,7 +114,7 @@ export function appliedActiveOrderWhere(): Prisma.GameServerOrderWhereInput {
     return {
         ...activePaidOrderWhere(),
         NOT: {
-            type: 'UPGRADE',
+            type: { in: [...SERVER_CHANGE_ORDER_TYPES] },
             provisioningStatus: { not: 'SUBMITTED' },
         },
     };
@@ -145,5 +151,6 @@ export function isAppliedActiveOrder(order: AppliedOrderCheckFields): boolean {
     if (!isActivePaidOrder(order)) {
         return false;
     }
-    return !(order.type === 'UPGRADE' && order.provisioningStatus !== 'SUBMITTED');
+    const isChange = (SERVER_CHANGE_ORDER_TYPES as readonly OrderType[]).includes(order.type);
+    return !(isChange && order.provisioningStatus !== 'SUBMITTED');
 }

@@ -42,13 +42,15 @@ interface UpgradeHardwareConfigProps {
     onNext: (selection: UpgradeSelection) => void;
     initialDays?: ExtendDays;
     loading?: boolean;
+    /** Offered when the pick is cheaper than now: that change belongs to the downgrade mode */
+    onSwitchToDowngrade?: () => void;
 }
 
-const gib = (mb: number) => (Math.ceil((mb / 1024) * 10) / 10).toFixed(1);
+export const gib = (mb: number) => (Math.ceil((mb / 1024) * 10) / 10).toFixed(1);
 
 /**
- * Configurator for changing a paid server in both directions and/or extending it. Prices come
- * from `quoteServerChange`, the same function `checkoutAction` charges with.
+ * Configurator for upgrading and/or extending a paid server (free changes: `RuntimeChangeConfig`).
+ * Prices come from `quoteServerChange`, the same function `checkoutAction` charges with.
  * See docs/server-upgrade.md.
  */
 export function UpgradeHardwareConfig({
@@ -62,6 +64,7 @@ export function UpgradeHardwareConfig({
     onNext,
     initialDays = 0,
     loading = false,
+    onSwitchToDowngrade,
 }: UpgradeHardwareConfigProps) {
     const t = useTranslations('upgrade');
     const tTier = useTranslations('order.resourceTier');
@@ -163,10 +166,21 @@ export function UpgradeHardwareConfig({
                 return t('status.noChange');
             case 'EXTENSION_REQUIRED':
                 return t('status.extensionRequired');
-            case 'CREDIT_EXCEEDS':
-                return t.rich('status.creditExceeds', {
-                    amount: () => <Euro cents={-quote.netCents} />,
-                });
+            case 'USE_DOWNGRADE':
+                return (
+                    <>
+                        {t('status.useDowngrade')}
+                        {onSwitchToDowngrade && (
+                            <Button
+                                variant="link"
+                                className="h-auto p-0 ml-1 text-xs text-inherit underline"
+                                onClick={onSwitchToDowngrade}
+                            >
+                                {t('status.useDowngradeAction')}
+                            </Button>
+                        )}
+                    </>
+                );
             case 'BELOW_MINIMUM':
                 return t.rich('status.belowMinimum', {
                     amount: () => <Euro cents={UPGRADE_MIN_CHARGE_CENTS} />,
@@ -370,21 +384,19 @@ export function UpgradeHardwareConfig({
                                 </dl>
 
                                 <div className="space-y-2 border-t pt-3">
-                                    {quote.specChanged && (
-                                        <div className="flex justify-between gap-3">
-                                            <span className="text-muted-foreground">
-                                                {quote.adjustmentCents >= 0
-                                                    ? t('pricing.adjustUp', { days: remainingDays })
-                                                    : t('pricing.adjustDown', {
-                                                          days: remainingDays,
-                                                      })}
-                                            </span>
-                                            <span className="tabular-nums">
-                                                {quote.adjustmentCents < 0 && '−'}
-                                                <Euro cents={Math.abs(quote.adjustmentCents)} />
-                                            </span>
-                                        </div>
-                                    )}
+                                    {/* Nothing to adjust on an expired server */}
+                                    {quote.specChanged &&
+                                        remainingMs > 0 &&
+                                        quote.status !== 'USE_DOWNGRADE' && (
+                                            <div className="flex justify-between gap-3">
+                                                <span className="text-muted-foreground">
+                                                    {t('pricing.adjustUp', { days: remainingDays })}
+                                                </span>
+                                                <span className="tabular-nums">
+                                                    <Euro cents={quote.adjustmentCents} />
+                                                </span>
+                                            </div>
+                                        )}
                                     {days > 0 && (
                                         <div className="flex justify-between gap-3">
                                             <span className="text-muted-foreground">
@@ -434,9 +446,9 @@ export function UpgradeHardwareConfig({
                                 </div>
 
                                 {statusMessage && (
-                                    <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                                    <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
                                         {statusMessage}
-                                    </p>
+                                    </div>
                                 )}
                                 {restartNeeded && (
                                     <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
@@ -465,7 +477,7 @@ export function UpgradeHardwareConfig({
             </div>
 
             {/* Mobile continue bar */}
-            <div className="lg:hidden sticky bottom-0 z-20 p-4 bg-background/95 backdrop-blur-sm border-t shadow-lg">
+            <div className="lg:hidden sticky bottom-0 z-20 mt-4 -mx-2 md:-mx-8 px-6 md:px-12 py-4 bg-background/95 backdrop-blur-sm border-t">
                 <div className="flex items-center gap-4 max-w-7xl mx-auto">
                     <div className="shrink-0 min-w-25">
                         <div className="text-xs text-muted-foreground">{t('footer.total')}</div>
@@ -480,7 +492,7 @@ export function UpgradeHardwareConfig({
     );
 }
 
-function ChangeRow({ label, from, to }: { label: string; from: string; to: string }) {
+export function ChangeRow({ label, from, to }: { label: string; from: string; to: string }) {
     const changed = from !== to;
     return (
         <div className="flex justify-between gap-3">

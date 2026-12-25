@@ -19,10 +19,10 @@ import {
     WithdrawalEligibilityResult,
 } from '@/app/actions/refunds/requestRefund';
 import { OrderType } from '@/app/client/generated/browser';
-import { Loader2, FileX2, MessageSquare } from 'lucide-react';
+import { Loader2, FileX2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { Link } from '@/i18n/navigation';
+import { WithdrawalSupportButton } from './WithdrawalSupportButton';
 import { Euro } from '@/components/Euro';
 
 interface RefundRequestButtonProps {
@@ -118,13 +118,20 @@ export function RefundRequestButton({
                     <AlertDialogTitle>{t('dialogTitle')}</AlertDialogTitle>
                     <AlertDialogDescription asChild>
                         <div className="space-y-3">
-                            {eligibility?.hasUpgradeOrders ? (
-                                <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-3">
+                            {eligibility?.block ? (
+                                <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-3 space-y-1.5">
                                     <p className="text-sm text-orange-600 dark:text-orange-400 font-medium">
-                                        {t('upgradeOrderExists')}
+                                        {t('supportRequired')}
                                     </p>
-                                    <p className="text-xs text-muted-foreground mt-1.5">
-                                        {t('upgradeOrderExistsDetail')}
+                                    <p className="text-sm text-foreground">
+                                        {t(`supportReason.${eligibility.block}`)}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {t(
+                                            eligibility.eligible
+                                                ? 'supportPrefilledEligible'
+                                                : 'supportPrefilled',
+                                        )}
                                     </p>
                                 </div>
                             ) : eligibility?.eligible ? (
@@ -171,20 +178,14 @@ export function RefundRequestButton({
                     <AlertDialogCancel disabled={isPending}>{t('cancel')}</AlertDialogCancel>
                     {/* The support link is the main way forward here, so it is the primary
                         footer action (inside the muted description it looked disabled). */}
-                    {eligibility?.hasUpgradeOrders && (
-                        <Button asChild>
-                            <Link
-                                href={supportTicketHref(
-                                    eligibility,
-                                    t('ticketSubject', { order: eligibility.orderReference }),
-                                )}
-                            >
-                                <MessageSquare className="h-4 w-4" />
-                                {t('openSupportTicket')}
-                            </Link>
-                        </Button>
+                    {eligibility?.block && (
+                        <WithdrawalSupportButton
+                            block={eligibility.block}
+                            orderReference={eligibility.orderReference}
+                            ptServerId={eligibility.ptServerId}
+                        />
                     )}
-                    {eligibility?.eligible && !eligibility?.hasUpgradeOrders && (
+                    {eligibility?.eligible && !eligibility.block && (
                         <AlertDialogAction onClick={handleConfirmWithdrawal} disabled={isPending}>
                             {isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                             {t('confirm')}
@@ -194,11 +195,4 @@ export function RefundRequestButton({
             </AlertDialogContent>
         </AlertDialog>
     );
-}
-
-/** New billing ticket with subject and server prefilled (`/support/tickets/new` reads these). */
-function supportTicketHref(eligibility: WithdrawalEligibilityResult, subject: string): string {
-    const params = new URLSearchParams({ category: 'BILLING', subject });
-    if (eligibility.ptServerId) params.set('server', eligibility.ptServerId);
-    return `/support/tickets/new?${params.toString()}`;
 }

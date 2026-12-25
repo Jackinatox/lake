@@ -35,6 +35,7 @@ export default async function UpgradeGameServerServer({
                 // Taken once on the server so the server and client render the same price;
                 // checkoutAction recomputes it at the moment of checkout.
                 remainingMs={ctx.server.expires.getTime() - Date.now()}
+                expiresAt={ctx.server.expires.toISOString()}
             />
         </div>
     );

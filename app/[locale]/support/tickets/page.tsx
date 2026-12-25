@@ -34,12 +34,18 @@ export async function generateMetadata({
     });
 }
 
-type SearchParams = { view?: string; category?: string; subject?: string; server?: string };
+type SearchParams = {
+    view?: string;
+    category?: string;
+    subject?: string;
+    message?: string;
+    server?: string;
+};
 
 /**
  * The support page: the customer's tickets, the button to open a new one and the email address.
  *
- * `?category=&subject=&server=` deep links (the legacy `/support` format) are forwarded straight
+ * `?category=&subject=&message=&server=` deep links (the legacy `/support` format) are forwarded straight
  * to the ticket form.
  */
 export default async function SupportTicketsPage({
@@ -55,10 +61,11 @@ export default async function SupportTicketsPage({
         auth.api.getSession({ headers: await headers() }),
     ]);
 
-    if (query.category || query.subject || query.server) {
+    if (query.category || query.subject || query.message || query.server) {
         const forward = new URLSearchParams();
         if (query.category) forward.set('category', query.category);
         if (query.subject) forward.set('subject', query.subject);
+        if (query.message) forward.set('message', query.message);
         if (query.server) forward.set('server', query.server);
         redirect(`/${locale}/support/tickets/new?${forward.toString()}`);
     }

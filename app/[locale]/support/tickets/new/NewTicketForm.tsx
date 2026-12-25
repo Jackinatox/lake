@@ -50,12 +50,14 @@ const NO_SERVER = '__none';
 export default function NewTicketForm({
     defaultCategory,
     defaultSubject,
+    defaultMessage,
     defaultServerId,
     servers,
     openTickets,
 }: {
     defaultCategory: TicketCategory;
     defaultSubject: string;
+    defaultMessage: string;
     defaultServerId?: string;
     servers: TicketServerOption[];
     openTickets: OpenTicket[];
@@ -67,7 +69,7 @@ export default function NewTicketForm({
     const [serverId, setServerId] = useState(defaultServerId ?? NO_SERVER);
     const selectedServer = servers.find((server) => server.id === serverId);
     const [subject, setSubject] = useState(defaultSubject);
-    const [message, setMessage] = useState('');
+    const [message, setMessage] = useState(defaultMessage);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const trimmedSubject = subject.trim();
@@ -191,7 +193,10 @@ export default function NewTicketForm({
                                         {/* The trigger shows one compact line, the list the details */}
                                         <SelectValue>
                                             {selectedServer ? (
-                                                <ServerOptionLabel server={selectedServer} compact />
+                                                <ServerOptionLabel
+                                                    server={selectedServer}
+                                                    compact
+                                                />
                                             ) : (
                                                 t('form.serverNone')
                                             )}
@@ -327,9 +332,7 @@ function ServerOptionLabel({
                         </span>
                     )}
                 </span>
-                <span className="block text-xs text-muted-foreground">
-                    {details.join(' · ')}
-                </span>
+                <span className="block text-xs text-muted-foreground">{details.join(' · ')}</span>
             </span>
         </span>
     );

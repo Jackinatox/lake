@@ -7,6 +7,8 @@ import { stripe } from '@/lib/stripe';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
 import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
 import { adminRefundSchema, refundRequestSchema } from '@/lib/validation/order';
+import { isOrderEndingRefund } from '@/lib/refund/activeOrders';
+import { expireOpenUpgradeCheckouts, lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
 import Stripe from 'stripe';
 import { headers } from 'next/headers';
 import { RefundServerAction, RefundType } from '@/app/client/generated/browser';
@@ -69,23 +71,33 @@ export async function adminRefund(
 
     try {
         // Create refund record in DB as PENDING
-        const refundRecord = await prisma.refund.create({
-            data: {
-                orderId: order.id,
-                amount: amountCents,
-                reason:
-                    reason ??
-                    (type === 'WITHDRAWAL'
-                        ? 'Admin-initiated withdrawal (Widerruf)'
-                        : 'Admin-initiated refund'),
-                internalNote: internalNote ?? null,
-                status: 'PENDING',
-                type,
-                serverAction,
-                isAutomatic: false,
-                initiatedBy: session.user.id,
-            },
+        // Shares the lock with server changes, so a free change either already exists here or
+        // sees this pending refund and is refused.
+        const refundRecord = await prisma.$transaction(async (tx) => {
+            if (order.gameServerId) await lockServerChanges(tx, order.gameServerId);
+            return tx.refund.create({
+                data: {
+                    orderId: order.id,
+                    amount: amountCents,
+                    reason:
+                        reason ??
+                        (type === 'WITHDRAWAL'
+                            ? 'Admin-initiated withdrawal (Widerruf)'
+                            : 'Admin-initiated refund'),
+                    internalNote: internalNote ?? null,
+                    status: 'PENDING',
+                    type,
+                    serverAction,
+                    isAutomatic: false,
+                    initiatedBy: session.user.id,
+                },
+            });
         });
+
+        // An upgrade checkout that is still open was priced on the state this refund undoes.
+        if (isOrderEndingRefund({ status: 'PENDING', type, serverAction }) && order.gameServerId) {
+            await expireOpenUpgradeCheckouts(order.gameServerId, order.userId);
+        }
 
         // Create the Stripe refund
         const refundParams: Stripe.RefundCreateParams = {
