@@ -38,6 +38,12 @@ Links from the docs to lake pages have no language prefix (`https://scyed.com/pr
 `Accept-Language`, then `de`), and links need no change if the docs get an English version. The
 307 this costs crawlers is accepted; inside lake, links keep the prefix (`docs/seo.md`).
 
+## Images in blog posts
+
+There is no upload. Put the file in `public/images/blog/<name>.webp` and reference it in the
+post's markdown as `![alt text](/images/blog/<name>.webp)`. It is only reachable after the next
+deployment, so deploy first and publish the post afterwards.
+
 ## Not at all
 
 When the page itself already explains it in plain text, do not repeat it in FAQ or docs.
