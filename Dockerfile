@@ -41,7 +41,24 @@ RUN bunx prisma generate
 # Uncomment the following line in case you want to disable telemetry during the build.
 # ENV NEXT_TELEMETRY_DISABLED=1
 
-RUN bun run build
+# Next.js embeds these public settings in browser bundles.
+ARG NEXT_PUBLIC_APP_URL
+ARG NEXT_PUBLIC_PTERODACTYL_URL
+ARG NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+ARG NEXT_PUBLIC_POSTHOG_KEY
+ARG NEXT_PUBLIC_POSTHOG_HOST
+ARG NEXT_PUBLIC_CF_TURNSTILE_SITE_KEY
+ARG DEPLOYMENT_ENV
+ARG INSTANCE_ID
+RUN : "${NEXT_PUBLIC_APP_URL:?Missing NEXT_PUBLIC_APP_URL}" && \
+    : "${NEXT_PUBLIC_PTERODACTYL_URL:?Missing NEXT_PUBLIC_PTERODACTYL_URL}" && \
+    : "${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:?Missing NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY}" && \
+    : "${NEXT_PUBLIC_POSTHOG_KEY:?Missing NEXT_PUBLIC_POSTHOG_KEY}" && \
+    : "${NEXT_PUBLIC_POSTHOG_HOST:?Missing NEXT_PUBLIC_POSTHOG_HOST}" && \
+    : "${NEXT_PUBLIC_CF_TURNSTILE_SITE_KEY:?Missing NEXT_PUBLIC_CF_TURNSTILE_SITE_KEY}" && \
+    : "${DEPLOYMENT_ENV:?Missing DEPLOYMENT_ENV}" && \
+    : "${INSTANCE_ID:?Missing INSTANCE_ID}" && \
+    sh scripts/build-without-secrets.sh
 
 # ============================================
 # Stage 3: Run Next.js application

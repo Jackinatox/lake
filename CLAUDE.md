@@ -42,7 +42,7 @@ link it in the index below.
 ## Conventions & Integration
 
 - **Server Actions** Start files with `'use server'` and retrieve the session via `auth.api.getSession({ headers: await headers() })` when auth is required.
-- **Env Access** Prefer `env()` from `next-runtime-env` in runtime code. Reserve `process.env` for build-time or startup-only config such as `next.config.ts`, `prisma.config.ts`, and instrumentation/bootstrap logic.
+- **Env Access** Use `process.env`. Next.js embeds public values at build time. Pass public Docker build arguments as documented in the README and supply secrets only at runtime.
 - **Validation** Reuse schemas from `lib/validation/**` and shared types from `models/prisma.ts`, `models/config.ts`, and `types/jobs.ts` instead of inventing ad hoc shapes.
 - **Logging** Prefer `logger` from `@/lib/logger` for new server/application code with `LogType` and `LogLevel`. Do not add new `console.*` calls unless you are intentionally working in startup/build/infra code where plain stdout/stderr is the right tool.
 - **KeyValue Store** Runtime-managed content and config live in `KeyValue`; use `lib/keyValue.ts` and cache tags such as `keyValue` rather than hardcoding values.

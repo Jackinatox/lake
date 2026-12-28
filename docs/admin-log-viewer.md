@@ -1,6 +1,6 @@
 # Log table and admin log viewer (`/admin/logs`)
 
-Lake and the external provisioning worker write every log line into one `Log` table,
+During `bun run build`, Lake logs only to stdout. At runtime, Lake and the external provisioning worker write every log line into one `Log` table,
 told apart by `source` (`APP` / `WORKER`). `/admin/logs` is a dense, filterable viewer
 over it, newest first: single-line (28px) rows, a source icon (globe = app, violet cog =
 worker), and an expandable detail with request / job-run context plus the `details` JSON.
