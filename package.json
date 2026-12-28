@@ -1,6 +1,6 @@
 {
     "name": "lake",
-    "version": "2.1.9",
+    "version": "2.1.10",
     "private": true,
     "scripts": {
         "dev": "bun run --bun next dev",
