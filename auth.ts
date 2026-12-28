@@ -105,6 +105,11 @@ export const auth = betterAuth({
         errorURL: '/login',
     },
     advanced: {
+        // Browsers share cookies across ports on localhost.
+        ...(isDevServer &&
+            process.env.LAKE_DEV_PORT && {
+                cookiePrefix: `lake-${process.env.LAKE_DEV_PORT}`,
+            }),
         database: { joins: true },
     },
     // BETTER_AUTH_URL (always trusted) is the public host. Under `next dev` also trust the page's
