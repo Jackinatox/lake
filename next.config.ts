@@ -38,7 +38,9 @@ const nextConfig: NextConfig = {
 
 function sh(cmd: string, fallback: string = 'unknown') {
     try {
-        return execSync(cmd).toString().trim();
+        return execSync(cmd, { stdio: ['ignore', 'pipe', 'pipe'] })
+            .toString()
+            .trim();
     } catch {
         return fallback; // e.g. shallow clone in CI without git history
     }

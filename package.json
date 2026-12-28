@@ -4,7 +4,8 @@
     "private": true,
     "scripts": {
         "dev": "bun scripts/dev.mjs",
-        "build": "bun run --bun next build",
+        "lint": "eslint . --pass-on-unpruned-suppressions",
+        "build": "LAKE_BUILD=1 bun run --bun next build",
         "start": "bun run --bun next start"
     },
     "prisma": {
@@ -100,6 +101,6 @@
         "tailwindcss": "^4.3.5",
         "tailwindcss-animate": "^1.0.7",
         "ts-node": "^10.9.2",
-        "typescript": "^7.0.2"
+        "typescript": "6.0.3"
     }
 }

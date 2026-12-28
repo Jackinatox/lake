@@ -1,0 +1,208 @@
+{
+  "app/[locale]/admin/gameservers/SuspensionDialogs.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "app/[locale]/admin/keyvalue/KeyValueClient.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "app/[locale]/admin/status/StatusComponent.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "app/[locale]/admin/wings/page.tsx": {
+    "react-hooks/error-boundaries": {
+      "count": 3
+    }
+  },
+  "app/[locale]/gameserver/[server_id]/upgrade/freeServer/FreeServerUpgrade.tsx": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
+  "app/[locale]/profile/UsernameEditor.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "app/[locale]/profile/security/SessionManager.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "app/[locale]/support/tickets/new/page.tsx": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
+  "components/CookieBanner.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/Menu/language-switcher.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/Menu/theme-switcher.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/admin/AdminUserPicker.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/admin/logs/LogFilters.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/admin/logs/LogViewer.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/admin/tickets/AdminTicketComposer.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/auth/DevSessionInfo.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/auth/ServerExpired.tsx": {
+    "@next/next/no-html-link-for-pages": {
+      "count": 1
+    }
+  },
+  "components/auth/change-password-form.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/auth/login-form.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/auth/reset-password-form.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/booking2/GameInstallConfig/modpack-picker.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "components/brand/prideLogo/PrideLogo.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    },
+    "react-hooks/refs": {
+      "count": 1
+    }
+  },
+  "components/gameserver/BackupManager/BackupManager.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/gameserver/BackupManager/CreateBackupDialog.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/gameserver/Console/ConsoleV2.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/gameserver/FileManager/FileManager.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/gameserver/FileManager/components/FtpPasswordDialog.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/gameserver/ServerLoader.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "components/gameserver/Upgrade/UpgradeGameServerServer.tsx": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  },
+  "components/gameserver/Upgrade/freeToPayed/UpgradeToPayedComponent.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 3
+    }
+  },
+  "components/gameserver/feedback/ModpackFeedbackCard.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/gameserver/settings/NetworkManager/AllocationNotesDialog.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/gameserver/settings/NetworkManager/useAllocations.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/gameserver/settings/gameSpecific/settings/DockerImageSelector.tsx": {
+    "react-hooks/immutability": {
+      "count": 1
+    }
+  },
+  "components/gameserver/settings/gameSpecific/settings/MinecraftSettings.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "components/order/HardwareConfigurator.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 2
+    }
+  },
+  "components/order/PerformanceConfigurator.tsx": {
+    "react-hooks/set-state-in-effect": {
+      "count": 3
+    }
+  },
+  "hooks/useJobsApi.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 3
+    }
+  },
+  "hooks/useServerWebSocket.ts": {
+    "react-hooks/refs": {
+      "count": 1
+    },
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  },
+  "hooks/useWebSocket.ts": {
+    "react-hooks/set-state-in-effect": {
+      "count": 1
+    }
+  }
+}
