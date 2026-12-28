@@ -103,6 +103,20 @@ export async function undoRefundedOrder(
                 break;
             }
 
+            case 'DOWNGRADE': {
+                // Free (price 0), so there is nothing to refund and nothing to undo.
+                logger.warn(
+                    'undoRefundedOrder: Ignored refund of a free DOWNGRADE order',
+                    'PAYMENT',
+                    {
+                        userId: order.userId,
+                        gameServerId: gameServer.id,
+                        details: { orderId },
+                    },
+                );
+                break;
+            }
+
             case 'TO_PAYED': {
                 logger.fatal(
                     'undoRefundedOrder: Unexpected TO_PAYED order type, manual review needed',

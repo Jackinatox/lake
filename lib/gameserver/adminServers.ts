@@ -1,3 +1,4 @@
+import { needsManualRetryWhere } from '@/lib/upgrade/staleChange';
 import type { Prisma } from '@/app/client/generated/browser';
 import type { GameServerStatus } from '@/app/client/generated/enums';
 import { suspendedServerWhere } from './suspension';
@@ -127,17 +128,21 @@ export const ATTENTION_META: Record<AttentionKey, { label: string; hint: string 
     },
 };
 
-/** A paid `UPGRADE` order that was never applied to its server (`applyUpgradeOrder.ts`). */
-export const FAILED_UPGRADE_ORDER_WHERE = {
-    ...openPaidOrderWhere(),
-    type: 'UPGRADE',
-    provisioningStatus: 'FAILED',
-} satisfies Prisma.GameServerOrderWhereInput;
+/** An `UPGRADE`/`DOWNGRADE` order that was never applied to its server (`applyUpgradeOrder.ts`). */
+export function failedUpgradeOrderWhere(now: Date = new Date()): Prisma.GameServerOrderWhereInput {
+    return {
+        ...openPaidOrderWhere(),
+        ...needsManualRetryWhere(now),
+        type: { in: ['UPGRADE', 'DOWNGRADE'] },
+        // An expired free change can't be retried and nothing is owed for it
+        NOT: { type: 'DOWNGRADE', expiresAt: { lte: now } },
+    };
+}
 
 export function attentionWhere(key: AttentionKey, now: Date = new Date()) {
     const fragments: Record<AttentionKey, Prisma.GameServerWhereInput> = {
         failed: { status: 'CREATION_FAILED' },
-        upgradeFailed: { ServerOrder: { some: FAILED_UPGRADE_ORDER_WHERE } },
+        upgradeFailed: { ServerOrder: { some: failedUpgradeOrderWhere(now) } },
         stuck: {
             status: 'CREATED',
             createdAt: { lt: new Date(now.getTime() - STUCK_INSTALL_MINUTES * 60 * 1000) },

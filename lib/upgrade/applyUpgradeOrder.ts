@@ -6,6 +6,8 @@ import prisma from '@/lib/prisma';
 import upgradeGameServer, {
     type UpgradePreviousState,
 } from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
+import { isSuperseded } from './serverState';
+import { needsManualRetry } from './staleChange';
 import type { GameServerOrder } from '@/app/client/generated/browser';
 import { after } from 'next/server';
 import {
@@ -18,7 +20,8 @@ import {
 const RETRY_DELAYS_MS = [5_000, 30_000];
 
 /**
- * Applies a paid `UPGRADE` order to its server, retrying a failed attempt twice. Idempotent:
+ * Applies a paid `UPGRADE` (or free `DOWNGRADE`) order to its server, retrying a failed attempt
+ * twice. Idempotent:
  * `upgradeGameServer` sets absolute values (build, expiry) from the order, so running it again
  * after a partial success is harmless. Throws when all attempts fail; the caller marks the order
  * `provisioningStatus: FAILED`, which the admin gameserver panel lists as "Upgrade failed"
@@ -50,8 +53,8 @@ export async function applyUpgradeOrderWithRetry(
 export type RetryUpgradeResult = { success: true } | { success: false; error: string };
 
 /**
- * Manual retry (admin) of a paid `UPGRADE` order whose application failed after all automatic
- * attempts. Refuses anything that would overwrite newer state: an order that is not (or no
+ * Manual retry (admin) of a paid `UPGRADE` / `DOWNGRADE` order whose application failed after all automatic
+ * attempts, or were interrupted (`needsManualRetry`). Refuses anything that would overwrite newer state: an order that is not (or no
  * longer) paid, and an order followed by another paid order on the same server — applying the
  * old one would roll that newer order back.
  */
@@ -64,7 +67,9 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
         },
     });
 
-    if (!order || order.type !== 'UPGRADE') return { success: false, error: 'No upgrade order' };
+    if (!order || (order.type !== 'UPGRADE' && order.type !== 'DOWNGRADE')) {
+        return { success: false, error: 'No upgrade or downgrade order' };
+    }
     if (!isOpenPaidOrder(order)) {
         return {
             success: false,
@@ -74,8 +79,28 @@ export async function retryFailedUpgradeOrder(orderId: string): Promise<RetryUpg
                     : `Order is ${order.status}, not an active paid order`,
         };
     }
-    if (order.provisioningStatus !== 'FAILED') {
-        return { success: false, error: 'This upgrade was already applied' };
+    // A refund or another change replaced the state it was priced for (`findSupersedingChange`)
+    if (isSuperseded(order)) {
+        return { success: false, error: order.errorText ?? 'Superseded' };
+    }
+    if (!needsManualRetry(order)) {
+        return {
+            success: false,
+            error:
+                order.provisioningStatus === 'SUBMITTED'
+                    ? 'This change was already applied'
+                    : 'This change is still being applied automatically',
+        };
+    }
+    // Applying it would unsuspend the server and set it ACTIVE with an expiry in the past.
+    if (order.expiresAt <= new Date()) {
+        return {
+            success: false,
+            error:
+                order.type === 'DOWNGRADE'
+                    ? 'The runtime of this change is already over. It is free, so nothing has to be done.'
+                    : 'The runtime of this order is already over. Refund it with server action NONE.',
+        };
     }
     if (!order.gameServerId || !order.gameServer || order.gameServer.status === 'DELETED') {
         return { success: false, error: 'The server no longer exists' };

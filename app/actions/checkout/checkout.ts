@@ -10,7 +10,6 @@ import { getFreeTierConfigCached } from '@/lib/free-tier/config';
 import { checkFreeServerEligibility, notifyFreeServerCreated } from '@/lib/freeServer';
 import { getKeyValueBooleanFresh, getKeyValueNumber } from '@/lib/keyValue';
 import { refuseIfSuspended, SERVER_SUSPENDED_MESSAGE } from '@/lib/gameserver/requireUnsuspended';
-import { activePaidOrderWhere } from '@/lib/refund/activeOrders';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
 import {
@@ -22,6 +21,14 @@ import { stripe } from '@/lib/stripe';
 import { GameConfig, HardwareConfig, ServerConfig } from '@/models/config';
 import { loadUpgradeContext } from '@/lib/upgrade/loadUpgradeContext';
 import { fetchServerUsage } from '@/lib/upgrade/serverUsage';
+import {
+    expireOpenUpgradeCheckouts,
+    findServerChangeBlock,
+    lockServerChanges,
+    serverStateSelect,
+    type ServerChangeBlock,
+} from '@/lib/upgrade/serverChangeGuards';
+import { hasSameBuild, serverStateKey } from '@/lib/upgrade/serverState';
 import { tierBlockers } from '@/lib/upgrade/tierEligibility';
 import {
     extendedExpiry,
@@ -53,10 +60,13 @@ type CreateCheckoutSessionParams = {
     endDate: Date;
     /** When the Stripe session stops accepting payment (Stripe default: 24 h, minimum 30 min) */
     expiresAt?: Date;
+    /** Upgrades: `serverStateKey` the price is based on, checked again when it is paid */
+    basedOn?: string;
 };
 
 async function createCheckoutSession(params: CreateCheckoutSessionParams) {
-    const { lineItems, orderId, stripeUserId, locale, startDate, endDate, expiresAt } = params;
+    const { lineItems, orderId, stripeUserId, locale, startDate, endDate, expiresAt, basedOn } =
+        params;
 
     const formatDate = (d: Date) =>
         d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -96,7 +106,7 @@ async function createCheckoutSession(params: CreateCheckoutSessionParams) {
                 quantity: 1,
             },
         ],
-        metadata: { orderId },
+        metadata: { orderId, ...(basedOn && { basedOn }) },
         tax_id_collection: { enabled: false },
         automatic_tax: { enabled: false },
         customer: stripeUserId,
@@ -151,12 +161,11 @@ export type CheckoutParams =
 
 type CheckoutSuccess = { client_secret: string | null; orderId: string; sessionId: string };
 /** Expected refusals the UI explains itself; returned, because Next.js masks thrown messages. */
-export type CheckoutRefusal = { error: 'PREVIOUS_UPGRADE_PENDING' | 'PREVIOUS_UPGRADE_FAILED' };
+/** `SERVER_CHANGED`: another change of the server got in between, the quote is outdated */
+export type CheckoutRefusal = { error: ServerChangeBlock | 'SERVER_CHANGED' };
 export type CheckoutResult = CheckoutSuccess | CheckoutRefusal;
 
-export async function checkoutAction(
-    params: CheckoutParams,
-): Promise<CheckoutResult> {
+export async function checkoutAction(params: CheckoutParams): Promise<CheckoutResult> {
     // Destructure inside each switch branch so TypeScript can narrow the discriminated union correctly
 
     const session = await auth.api.getSession({
@@ -278,7 +287,8 @@ export async function checkoutAction(
 const UPGRADE_SESSION_TTL_MS = 31 * 60 * 1000;
 
 /**
- * Checkout for changing (up- or downgrading) and/or extending a paid server. All numbers are
+ * Checkout for upgrading and/or extending a paid server (downgrades and rebalancing are free and
+ * go through `changeServerWithRuntimeAction` instead). All numbers are
  * recomputed here from the DB and live Pterodactyl usage; the client only sends the wish.
  * See docs/server-upgrade.md.
  */
@@ -304,31 +314,9 @@ async function checkoutServerChange(
         throw new Error(SERVER_SUSPENDED_MESSAGE);
     }
 
-    // A paid upgrade that is not applied yet (webhook still running, or FAILED until an admin
-    // retries it) leaves the server row on its old spec/expiry: a new quote would be priced
-    // from that and, once applied, overwrite the paid order. See docs/server-upgrade.md.
-    const unapplied = await prisma.gameServerOrder.findFirst({
-        where: {
-            ...activePaidOrderWhere(),
-            gameServerId: server.id,
-            type: 'UPGRADE',
-            provisioningStatus: { not: 'SUBMITTED' },
-        },
-        select: { id: true, provisioningStatus: true },
-    });
-    if (unapplied) {
-        logger.info('Refused upgrade checkout: previous upgrade not applied yet', 'PAYMENT', {
-            userId,
-            gameServerId: server.id,
-            details: { orderId: unapplied.id, provisioningStatus: unapplied.provisioningStatus },
-        });
-        return {
-            error:
-                unapplied.provisioningStatus === 'FAILED'
-                    ? 'PREVIOUS_UPGRADE_FAILED'
-                    : 'PREVIOUS_UPGRADE_PENDING',
-        };
-    }
+    // Early answer before the slower checks; repeated under the lock below.
+    const block = await findServerChangeBlock(server.id, userId);
+    if (block) return { error: block };
 
     // Location stays the server's own. A location switch needs a server transfer in
     // Pterodactyl and is being built separately — add it here once that exists.
@@ -381,26 +369,46 @@ async function checkoutServerChange(
     // config it saw then, so paying it after this one would charge the wrong amount.
     await expireOpenUpgradeCheckouts(server.id, userId);
 
-    const order = await prisma.gameServerOrder.create({
-        data: {
-            // Downgrades are UPGRADE orders too: refunds revert any UPGRADE to the previous
-            // order (lib/refund/undoRefundedOrder.ts), which is what a downgrade needs as well.
-            type: 'UPGRADE',
-            gameServerId: server.id,
-            userId,
-            ramMB: ramMb,
-            cpuPercent,
-            diskMB: newTier.diskMB,
-            backupCount: newTier.backups,
-            allocations: newTier.ports,
-            creationLocationId: location.id,
-            creationGameDataId: server.gameDataId,
-            resourceTierId: newTier.id,
-            price: quote.totalCents,
-            expiresAt,
-            status: 'PENDING',
-        },
+    // A free change could have been made since the quote above: re-check under the shared lock,
+    // so the order never carries a price and expiry based on an older state.
+    const created = await prisma.$transaction(async (tx) => {
+        await lockServerChanges(tx, server.id);
+        const lateBlock = await findServerChangeBlock(server.id, userId, tx);
+        if (lateBlock) return { error: lateBlock };
+        const fresh = await tx.gameServer.findUniqueOrThrow({
+            where: { id: server.id },
+            select: serverStateSelect,
+        });
+        if (!hasSameBuild(fresh, server) || fresh.expires.getTime() !== server.expires.getTime()) {
+            return { error: 'SERVER_CHANGED' as const };
+        }
+        const order = await tx.gameServerOrder.create({
+            data: {
+                // Refunds revert an UPGRADE to the previous order (lib/refund/undoRefundedOrder.ts).
+                // A cheaper config while time is left is refused by the quote (`USE_DOWNGRADE`):
+                // that goes through the free change (app/actions/upgrade/runtimeChange.ts).
+                type: 'UPGRADE',
+                gameServerId: server.id,
+                userId,
+                ramMB: ramMb,
+                cpuPercent,
+                diskMB: newTier.diskMB,
+                backupCount: newTier.backups,
+                allocations: newTier.ports,
+                creationLocationId: location.id,
+                creationGameDataId: server.gameDataId,
+                resourceTierId: newTier.id,
+                price: quote.totalCents,
+                expiresAt,
+                status: 'PENDING',
+                // Not the DB's now(), which is the transaction start (before the lock was granted)
+                createdAt: new Date(),
+            },
+        });
+        return { order };
     });
+    if (created.error !== undefined) return { error: created.error };
+    const { order } = created;
 
     const parts: string[] = [];
     if (quote.specChanged) {
@@ -423,41 +431,50 @@ async function checkoutServerChange(
         startDate: now,
         endDate: order.expiresAt,
         expiresAt: new Date(now.getTime() + UPGRADE_SESSION_TTL_MS),
+        basedOn: serverStateKey(server),
     });
 
-    await prisma.gameServerOrder.update({
-        where: { id: order.id },
-        data: {
-            stripeSessionId: stripeSession.id,
-            stripeClientSecret: stripeSession.client_secret,
-        },
+    // While the session was being created this order had no session id yet, so a newer change or
+    // a refund could not expire it (`expireOpenUpgradeCheckouts`). Either it sees the id now, or we see it here.
+    const superseded = await prisma.$transaction(async (tx) => {
+        await lockServerChanges(tx, server.id);
+        await tx.gameServerOrder.update({
+            where: { id: order.id },
+            data: {
+                stripeSessionId: stripeSession.id,
+                stripeClientSecret: stripeSession.client_secret,
+            },
+        });
+        // A refund that is in progress, or another change
+        const refundOrChange = await findServerChangeBlock(server.id, userId, tx);
+        if (refundOrChange) return refundOrChange;
+        const newer = await tx.gameServerOrder.findFirst({
+            where: {
+                gameServerId: server.id,
+                type: { in: ['UPGRADE', 'DOWNGRADE'] },
+                status: { in: ['PENDING', 'PAID'] },
+                createdAt: { gt: order.createdAt },
+            },
+            select: { id: true },
+        });
+        return newer?.id ?? null;
     });
+    if (superseded) {
+        logger.info('Upgrade checkout superseded while it was being created', 'PAYMENT', {
+            userId,
+            gameServerId: server.id,
+            details: { orderId: order.id, supersededBy: superseded },
+        });
+        // The `checkout.session.expired` webhook then marks the order EXPIRED.
+        await stripe.checkout.sessions.expire(stripeSession.id);
+        return { error: 'SERVER_CHANGED' };
+    }
 
     return {
         client_secret: stripeSession.client_secret,
         orderId: order.id,
         sessionId: stripeSession.id,
     };
-}
-
-async function expireOpenUpgradeCheckouts(gameServerId: string, userId: string) {
-    const open = await prisma.gameServerOrder.findMany({
-        where: { gameServerId, type: 'UPGRADE', status: 'PENDING', stripeSessionId: { not: null } },
-        select: { id: true, stripeSessionId: true },
-    });
-    for (const order of open) {
-        try {
-            // The `checkout.session.expired` webhook then marks the order EXPIRED.
-            const session = await stripe.checkout.sessions.retrieve(order.stripeSessionId!);
-            if (session.status === 'open') await stripe.checkout.sessions.expire(session.id);
-        } catch (error) {
-            logger.warn('Could not expire an older upgrade checkout', 'PAYMENT', {
-                userId,
-                gameServerId,
-                details: { orderId: order.id, error },
-            });
-        }
-    }
 }
 
 // Create a free GameServer

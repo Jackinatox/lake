@@ -11,8 +11,8 @@ migration (see below).
 
 | URL | File | Notes |
 | --- | --- | --- |
-| `/support/tickets` | `app/[locale]/support/tickets/page.tsx` | The support page: the customer's tickets (`?view=closed` for closed ones; a sign-in hint when logged out), the single "New ticket" button and a deliberately low-key email fallback (`SupportEmailHint`). `?category=&subject=&server=` are forwarded to the form, so the legacy `/support` deep links work once they point here. |
-| `/support/tickets/new` | `…/tickets/new/{page,NewTicketForm}.tsx` | Below the category picker: `categories.*.description` + the one-line `categories.*.examples` hint. Prefill: `?category=` (enum value), `?subject=`, `?server=` (Pterodactyl id from the dashboard URL). A SUSPENSION ticket preselects the only suspended server. |
+| `/support/tickets` | `app/[locale]/support/tickets/page.tsx` | The support page: the customer's tickets (`?view=closed` for closed ones; a sign-in hint when logged out), the single "New ticket" button and a deliberately low-key email fallback (`SupportEmailHint`). `?category=&subject=&message=&server=` are forwarded to the form, so the legacy `/support` deep links work once they point here. |
+| `/support/tickets/new` | `…/tickets/new/{page,NewTicketForm}.tsx` | Below the category picker: `categories.*.description` + the one-line `categories.*.examples` hint. Prefill: `?category=` (enum value), `?subject=`, `?message=`, `?server=` (Pterodactyl id from the dashboard URL). A SUSPENSION ticket preselects the only suspended server. |
 | `/support/tickets/[ticketId]` | `…/tickets/[ticketId]/*` | Chat view; `ticketId` is the cuid |
 | `/admin/support` | `app/[locale]/admin/support/page.tsx` | Inbox; filters live in the URL: `view`, `category`, `priority`, `sort`, `q`, `userId`, `serverId`, `page` |
 | `/admin/support/[number]` | `app/[locale]/admin/support/[number]/page.tsx` | Admin detail; uses the human ticket number |
