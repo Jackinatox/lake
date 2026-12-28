@@ -79,6 +79,9 @@ export default function ServerReadyPoller({ sessionId }: { sessionId: string }) 
     useEffect(() => {
         if (orderStatus !== 'PAID' || applyPending) return;
         if (redirectStartedRef.current) return;
+        // Paid but not applied: show the error, the dashboard would look like it worked. New
+        // servers go on to the progress page, which reports its own errors.
+        if (generalError !== null && (orderType === 'UPGRADE' || orderType === 'RENEW')) return;
 
         let url: string;
         if (ptServerId) {
@@ -98,7 +101,7 @@ export default function ServerReadyPoller({ sessionId }: { sessionId: string }) 
 
         redirectStartedRef.current = true;
         router.push(url);
-    }, [workerJobId, orderStatus, orderType, ptServerId, applyPending, router]);
+    }, [workerJobId, orderStatus, orderType, ptServerId, applyPending, generalError, router]);
 
     const isError = orderStatus === 'PAYMENT_FAILED' || orderStatus === 'EXPIRED';
     const isGeneral = generalError !== null;

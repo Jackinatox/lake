@@ -25,6 +25,9 @@ export type UpgradeContext = {
         cpuPercent: number;
         ramMB: number;
         diskMB: number;
+        backupCount: number;
+        allocations: number;
+        resourceTierId: number | null;
     };
     /** The server's location. Changing it is not possible (yet), see `docs/server-upgrade.md`. */
     location: PerformanceGroup;
@@ -80,6 +83,9 @@ export async function loadUpgradeContext(
             cpuPercent: server.cpuPercent,
             ramMB: server.ramMB,
             diskMB: server.diskMB,
+            backupCount: server.backupCount,
+            allocations: server.allocations,
+            resourceTierId: server.resourceTierId,
         },
         location: server.location,
         currentTier,

@@ -70,6 +70,7 @@ export async function POST(req: NextRequest) {
             const expiredOrders = await prisma.gameServerOrder.updateManyAndReturn({
                 where: {
                     stripeSessionId: expiredSession.id,
+                    status: 'PENDING',
                 },
                 data: {
                     status: 'EXPIRED',

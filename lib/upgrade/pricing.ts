@@ -2,17 +2,22 @@ import { calculateNew } from '@/lib/GlobalFunctions/paymentLogic';
 import type { PerformanceGroup } from '@/models/prisma';
 
 /**
- * Price of changing (up- or downgrading) and/or extending a paid server. Pure, so the
- * configurator and `checkoutAction` compute the exact same number. See `docs/server-upgrade.md`.
+ * Prices of changing a paid server. Pure, so the configurator and the server actions compute
+ * the exact same numbers. See `docs/server-upgrade.md`. Two modes:
  *
- *   adjustment = (new daily rate − current daily rate) × remaining time   (signed)
+ * Upgrade & extend (`quoteServerChange`, paid through Stripe):
+ *   adjustment = (new daily rate − current daily rate) × remaining time   (never negative)
  *   extension  = full price of the NEW config for the extension days      (with the
  *                usual duration discount / short-term surcharge of `calculateNew`)
  *   total      = adjustment + extension
+ *   A cheaper config while time is left is refused (`USE_DOWNGRADE`): that is the free mode's
+ *   job, so a credit never has to be netted against anything.
  *
- * A downgrade makes the adjustment negative: that credit is only ever netted against the
- * extension, never paid out. When it covers the whole extension the change cannot be bought
- * (status `CREDIT_EXCEEDS`) and the user has to extend for longer.
+ * Downgrade & rebalance (`quoteRuntimeChange`, free, no Stripe): any CPU/RAM/tier mix; the
+ * value of the remaining time is kept and converted to the new config. Cheaper → the expiry
+ * moves later, pricier → earlier (paid with runtime), same price → unchanged. The shift is
+ * rounded DOWN to whole days, always to the user's disadvantage, and paid upgrades charge the
+ * exact difference, so no sequence of changes can ever gain time.
  */
 
 /** Stripe needs a minimum charge; we use 1 € like the rest of the shop. */
@@ -33,15 +38,15 @@ export type ServerChangeStatus =
     | 'NO_CHANGE'
     /** The server has already expired: any change needs an extension */
     | 'EXTENSION_REQUIRED'
-    /** The downgrade credit is as large as (or larger than) the extension price */
-    | 'CREDIT_EXCEEDS'
+    /** The new config is cheaper while time is left: has to go through the downgrade mode */
+    | 'USE_DOWNGRADE'
     /** Positive, but under `UPGRADE_MIN_CHARGE_CENTS` */
     | 'BELOW_MINIMUM'
     | 'OK';
 
 export type ServerChangeQuote = {
     remainingMs: number;
-    /** Signed: positive = upgrade surcharge for the remaining time, negative = downgrade credit */
+    /** Surcharge for the remaining time (0 for an expired server) */
     adjustmentCents: number;
     extension: {
         days: number;
@@ -52,9 +57,7 @@ export type ServerChangeQuote = {
         modifierPercent: number;
         totalCents: number;
     };
-    /** adjustment + extension, signed */
-    netCents: number;
-    /** What the user pays: never negative */
+    /** What the user pays: adjustment + extension */
     totalCents: number;
     specChanged: boolean;
     status: ServerChangeStatus;
@@ -86,7 +89,9 @@ export function quoteServerChange(params: {
         current.tierId !== target.tierId;
 
     const rateDelta = dailyRateCents(pf, target) - dailyRateCents(pf, current);
-    const adjustmentCents = specChanged ? Math.round(rateDelta * (remainingMs / DAY_MS)) : 0;
+    const cheaper = specChanged && remainingMs > 0 && rateDelta < 0;
+    const adjustmentCents =
+        specChanged && !cheaper ? Math.round(rateDelta * (remainingMs / DAY_MS)) : 0;
 
     const ext =
         extendDays > 0
@@ -100,17 +105,99 @@ export function quoteServerChange(params: {
         totalCents: ext?.totalCents ?? 0,
     };
 
-    const netCents = adjustmentCents + extension.totalCents;
-    const totalCents = Math.max(0, netCents);
+    const totalCents = adjustmentCents + extension.totalCents;
 
     let status: ServerChangeStatus;
     if (!specChanged && extendDays === 0) status = 'NO_CHANGE';
+    else if (cheaper) status = 'USE_DOWNGRADE';
     else if (remainingMs === 0 && extendDays === 0) status = 'EXTENSION_REQUIRED';
-    else if (netCents <= 0) status = 'CREDIT_EXCEEDS';
-    else if (netCents < UPGRADE_MIN_CHARGE_CENTS) status = 'BELOW_MINIMUM';
+    else if (totalCents < UPGRADE_MIN_CHARGE_CENTS) status = 'BELOW_MINIMUM';
     else status = 'OK';
 
-    return { remainingMs, adjustmentCents, extension, netCents, totalCents, specChanged, status };
+    return { remainingMs, adjustmentCents, extension, totalCents, specChanged, status };
+}
+
+/** A free change must leave at least this much runtime; less has to go through a paid extension. */
+export const MIN_RUNTIME_AFTER_CHANGE_MS = DAY_MS;
+
+/**
+ * Tolerance (in days) before flooring the shift: equal daily prices can differ by float noise
+ * (e.g. -1e-15 days), which must not turn into "−1 day".
+ */
+const DAY_EPSILON = 1e-9;
+
+export type RuntimeChangeStatus =
+    /** Nothing changes */
+    | 'NO_CHANGE'
+    /** No time left to convert; an expired server is changed together with a paid extension */
+    | 'EXPIRED'
+    /** The pricier config would leave less than `MIN_RUNTIME_AFTER_CHANGE_MS` */
+    | 'TOO_LITTLE_TIME'
+    | 'OK';
+
+export type RuntimeChangeQuote = {
+    remainingMs: number;
+    /** Signed whole days the expiry moves: positive = later, negative = earlier, 0 = unchanged */
+    deltaDays: number;
+    /** Runtime lost by rounding the shift down to whole days (0 ≤ lostMs < 1 day) */
+    lostMs: number;
+    newExpiresAt: Date;
+    /** Daily prices in (fractional) cents, for the summary */
+    currentDailyCents: number;
+    targetDailyCents: number;
+    status: RuntimeChangeStatus;
+};
+
+/**
+ * Free change of a paid server (downgrade, or rebalancing e.g. less RAM for more CPU): the
+ * remaining time keeps its value on the new config.
+ *
+ *   exact shift = remaining × (current daily rate / new daily rate − 1)
+ *   deltaDays   = floor(exact shift in days)          (signed; floor = user's disadvantage)
+ *   new expiry  = current expiry + deltaDays
+ *
+ * Tier usage checks (`tierBlockers`) are done by the callers, which know the live usage.
+ */
+export function quoteRuntimeChange(params: {
+    pf: PerformanceGroup;
+    current: ServerSpec;
+    target: ServerSpec;
+    currentExpires: Date;
+    now?: Date;
+}): RuntimeChangeQuote {
+    const { pf, current, target, currentExpires } = params;
+    const now = params.now ?? new Date();
+    const remainingMs = Math.max(0, currentExpires.getTime() - now.getTime());
+
+    const specChanged =
+        current.cpuPercent !== target.cpuPercent ||
+        current.ramMb !== target.ramMb ||
+        current.tierId !== target.tierId;
+
+    const currentDailyCents = dailyRateCents(pf, current);
+    const targetDailyCents = dailyRateCents(pf, target);
+
+    const convertible = specChanged && remainingMs > 0 && targetDailyCents > 0;
+    const exactShiftMs = convertible ? remainingMs * (currentDailyCents / targetDailyCents - 1) : 0;
+    const deltaDays = convertible ? Math.floor(exactShiftMs / DAY_MS + DAY_EPSILON) : 0;
+    const newExpiresAt = new Date(currentExpires.getTime() + deltaDays * DAY_MS);
+
+    let status: RuntimeChangeStatus;
+    if (!specChanged) status = 'NO_CHANGE';
+    else if (remainingMs === 0) status = 'EXPIRED';
+    else if (newExpiresAt.getTime() - now.getTime() < MIN_RUNTIME_AFTER_CHANGE_MS)
+        status = 'TOO_LITTLE_TIME';
+    else status = 'OK';
+
+    return {
+        remainingMs,
+        deltaDays,
+        lostMs: convertible ? Math.max(0, exactShiftMs - deltaDays * DAY_MS) : 0,
+        newExpiresAt,
+        currentDailyCents,
+        targetDailyCents,
+        status,
+    };
 }
 
 /** New expiry after paying: extension starts at the current expiry, or now if already expired. */

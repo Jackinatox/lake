@@ -55,7 +55,7 @@ interface Server {
     id: string;
     name: string;
     suspensions?: ActiveSuspension[];
-    /** Paid upgrade that could not be applied, see `FAILED_UPGRADE_ORDER_WHERE` */
+    /** Paid upgrade that could not be applied, see `failedUpgradeOrderWhere` */
     ServerOrder?: { id: string }[];
 }
 
@@ -100,9 +100,9 @@ export function AdminServerActionsMenu({
         const result = await retryFailedUpgrade(failedUpgradeId);
         setLoading(false);
         toast({
-            title: result.success ? 'Upgrade applied' : 'Retry failed',
+            title: result.success ? 'Change applied' : 'Retry failed',
             description: result.success
-                ? `The paid upgrade of "${server.name}" is now applied.`
+                ? `The change of "${server.name}" is now applied.`
                 : result.error,
             variant: result.success ? 'default' : 'destructive',
         });

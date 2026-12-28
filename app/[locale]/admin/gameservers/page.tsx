@@ -10,7 +10,7 @@ import { getKeyValueString } from '@/lib/keyValue';
 import { SUSPENSION_DEFAULT_REASON } from '@/app/GlobalConstants';
 import {
     ATTENTION_KEYS,
-    FAILED_UPGRADE_ORDER_WHERE,
+    failedUpgradeOrderWhere,
     AttentionKey,
     CREATED_RANGE_KEYS,
     CreatedRangeKey,
@@ -255,7 +255,7 @@ async function Gameservers({ searchParams }: { searchParams: Promise<SearchParam
                 gameData: { select: { id: true, name: true, slug: true } },
                 resourceTier: { select: { id: true, name: true } },
                 ServerOrder: {
-                    where: FAILED_UPGRADE_ORDER_WHERE,
+                    where: failedUpgradeOrderWhere(now),
                     select: { id: true },
                     orderBy: { createdAt: 'desc' },
                     take: 1,

@@ -215,6 +215,9 @@ export default function ServerRow({
                     aria-expanded={expanded}
                     onClick={() => setExpanded((value) => !value)}
                     onKeyDown={(event) => {
+                        // Only keys pressed on the row itself. React also bubbles events out of
+                        // portals, so typing in the action menu's dialogs would land here.
+                        if (event.target !== event.currentTarget) return;
                         if (event.key === 'Enter' || event.key === ' ') {
                             event.preventDefault();
                             setExpanded((value) => !value);

@@ -4,7 +4,11 @@ import { listCustomerTickets } from '@/app/data-access-layer/tickets/customerTic
 import { auth } from '@/auth';
 import NotLoggedIn from '@/components/auth/NoAuthMessage';
 import { getActiveSuspension } from '@/lib/gameserver/suspension';
-import { TICKET_CATEGORIES, TICKET_SUBJECT_MAX_LENGTH } from '@/lib/tickets/constants';
+import {
+    TICKET_CATEGORIES,
+    TICKET_MESSAGE_MAX_LENGTH,
+    TICKET_SUBJECT_MAX_LENGTH,
+} from '@/lib/tickets/constants';
 import { headers } from 'next/headers';
 import { createPrivateMetadata, getMetadataCopy } from '@/lib/metadata';
 import type { Metadata } from 'next';
@@ -20,7 +24,7 @@ export async function generateMetadata({
     return createPrivateMetadata({ title: getMetadataCopy(locale).supportTicketTitle });
 }
 
-type SearchParams = { category?: string; subject?: string; server?: string };
+type SearchParams = { category?: string; subject?: string; message?: string; server?: string };
 
 export default async function NewTicketPage({
     searchParams,
@@ -81,6 +85,7 @@ export default async function NewTicketPage({
         <NewTicketForm
             defaultCategory={category}
             defaultSubject={query.subject?.slice(0, TICKET_SUBJECT_MAX_LENGTH) ?? ''}
+            defaultMessage={query.message?.slice(0, TICKET_MESSAGE_MAX_LENGTH) ?? ''}
             defaultServerId={preselectedServerId}
             servers={serverOptions}
             openTickets={openTickets}

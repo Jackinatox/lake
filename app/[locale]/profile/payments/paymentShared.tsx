@@ -37,6 +37,12 @@ export type PaymentRow = {
     totalRefundedCents?: number;
     /** The user already used the withdrawal right on this order. */
     hasUserRefund?: boolean;
+    /** Expiry the order set: shown for free downgrades, which convert time instead of money. */
+    orderExpiresAt?: Date;
+    /** An upgrade or free change that is not (or not yet) applied to the server. */
+    unappliedChange?: 'PENDING' | 'FAILED';
+    /** An active withdrawal or SHORTEN/SUSPEND refund has ended this order. */
+    isOrderEnded?: boolean;
 };
 
 export function formatOrderDate(date: Date, locale: string) {
@@ -81,15 +87,19 @@ export function getServerState(status?: GameServerStatus): ServerState {
 
 export function getOrderRefundState(row: PaymentRow) {
     const isFreeServer = row.serverType === 'FREE' || row.paymentType === 'FREE_SERVER';
+    // Free downgrades (price 0): nothing was paid, so there is nothing to withdraw or bill.
+    const isDowngrade = row.paymentType === 'DOWNGRADE';
     const isRefunded = row.refundStatus === 'FULL' || row.orderStatus === 'REFUNDED';
     const isPartiallyRefunded =
         row.refundStatus === 'PARTIAL' || row.orderStatus === 'PARTIALLY_REFUNDED';
     const isWithdrawn = !!row.hasUserRefund;
+    const isEndedByRefund = !!row.isOrderEnded || isWithdrawn;
     const canRequestRefund =
         !!row.orderId &&
         !isFreeServer &&
+        !isDowngrade &&
         !isRefunded &&
-        !isWithdrawn &&
+        !isEndedByRefund &&
         (row.orderStatus === 'PAID' || row.orderStatus === 'PARTIALLY_REFUNDED');
 
     const refundLabelKey = isRefunded
@@ -100,7 +110,7 @@ export function getOrderRefundState(row: PaymentRow) {
             ? 'refund.partiallyRefunded'
             : null;
 
-    return { isFreeServer, isRefunded, canRequestRefund, refundLabelKey } as const;
+    return { isFreeServer, isDowngrade, isRefunded, canRequestRefund, refundLabelKey } as const;
 }
 
 /** Manage (active), Extend (expired) or a disabled Manage (deleted / no server). */

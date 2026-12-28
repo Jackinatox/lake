@@ -2,8 +2,11 @@
 
 import { OrderType } from '@/app/client/generated/browser';
 import { RefundRequestButton } from '@/components/payments/RefundRequestButton';
+import { WithdrawalSupportButton } from '@/components/payments/WithdrawalSupportButton';
+import type { WithdrawalBlock } from '@/lib/refund/withdrawalSupport';
 import { WITHDRAWAL_WINDOW_DAYS } from '@/lib/refund/refundLogic';
 import { Gamepad2, Clock, Undo2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { useTranslations } from 'next-intl';
 import { Euro } from '@/components/Euro';
 
@@ -22,6 +25,10 @@ interface WithdrawableOrderItemProps {
         type: string;
         isAutomatic: boolean;
     }>;
+    /** Set when only support can handle the withdrawal */
+    block: WithdrawalBlock | null;
+    orderReference: string;
+    ptServerId: string | null;
 }
 
 export function WithdrawableOrderItem({
@@ -33,6 +40,9 @@ export function WithdrawableOrderItem({
     gameName,
     serverName,
     existingRefunds,
+    block,
+    orderReference,
+    ptServerId,
 }: WithdrawableOrderItemProps) {
     const t = useTranslations('withdrawalPage.eligibleOrders');
     const tPayments = useTranslations('payments');
@@ -57,7 +67,12 @@ export function WithdrawableOrderItem({
     };
 
     return (
-        <div className="flex flex-row items-center justify-between p-3 border rounded-lg gap-3">
+        <div
+            className={cn(
+                'flex justify-between p-3 border rounded-lg gap-3',
+                block ? 'flex-col sm:flex-row sm:items-center' : 'flex-row items-center',
+            )}
+        >
             <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                     <Gamepad2 className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -95,10 +110,32 @@ export function WithdrawableOrderItem({
                         {t('daysRemaining', { days: daysRemaining })}
                     </span>
                 </div>
+
+                {block && (
+                    <p className="pt-1 text-sm text-orange-600 dark:text-orange-400">
+                        <span className="font-medium">
+                            {tPayments('withdrawal.supportRequired')}
+                        </span>{' '}
+                        {tPayments(`withdrawal.supportReason.${block}`)}
+                    </p>
+                )}
             </div>
 
             <div className="shrink-0 self-center">
-                <RefundRequestButton orderId={orderId} orderAmount={price} orderType={orderType} />
+                {block ? (
+                    <WithdrawalSupportButton
+                        block={block}
+                        orderReference={orderReference}
+                        ptServerId={ptServerId}
+                        size="sm"
+                    />
+                ) : (
+                    <RefundRequestButton
+                        orderId={orderId}
+                        orderAmount={price}
+                        orderType={orderType}
+                    />
+                )}
             </div>
         </div>
     );
