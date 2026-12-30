@@ -43,10 +43,7 @@ export default function Profile() {
         return (
             <div className="flex items-center space-x-2">
                 <Link href="/login" className="text-sm">
-                    <Button variant="ghost">Login</Button>
-                </Link>
-                <Link href="/register">
-                    <Button>Register</Button>
+                    <Button>Login</Button>
                 </Link>
             </div>
         );

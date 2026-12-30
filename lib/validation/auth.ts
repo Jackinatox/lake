@@ -46,19 +46,6 @@ export const authOtpSchema = z
     .trim()
     .regex(/^[A-Za-z0-9-]{6,64}$/, 'Invalid code');
 
-export const registerFormSchema = z
-    .object({
-        username: authUsernameSchema,
-        email: authEmailSchema,
-        password: authPasswordSchema,
-        confirmPassword: z.string(),
-        turnstileToken: requiredStringSchema('Captcha token', 4096),
-    })
-    .refine((data) => data.password === data.confirmPassword, {
-        error: 'Passwords do not match',
-        path: ['confirmPassword'],
-    });
-
 export const loginFormSchema = z.object({
     identity: z
         .string({ error: 'Email or username is required' })

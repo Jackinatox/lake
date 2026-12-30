@@ -3,6 +3,7 @@ import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/ca
 import { ThemeImage } from '@/components/ui/theme-image';
 import prisma from '@/lib/prisma';
 import { ChangelogStrip } from '@/components/landing/ChangelogStrip';
+import { HeroBackground } from '@/components/landing/HeroBackground';
 import { Gift, ChevronRight } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import Image from 'next/image';
@@ -103,20 +104,7 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
 
             {/* ── HERO ─────────────────────────────────────────────── */}
             <section className="relative lg:min-h-[94vh] flex items-center overflow-hidden">
-                {/* Hero background image */}
-                <div className="absolute inset-0 z-0">
-                    <ThemeImage
-                        src="/images/bgs/background-hero.png"
-                        alt=""
-                        fill
-                        sizes="100vw"
-                        className="object-cover"
-                        lightClassName="opacity-40"
-                        darkClassName="opacity-30"
-                        priority
-                    />
-                    <div className="absolute inset-0 bg-linear-to-b from-transparent via-transparent to-background" />
-                </div>
+                <HeroBackground />
 
                 {/* Fine grid */}
                 <div className="absolute inset-0 bg-[linear-gradient(to_right,hsl(var(--border)/0.6)_1px,transparent_1px),linear-gradient(to_bottom,hsl(var(--border)/0.6)_1px,transparent_1px)] bg-size-[32px_32px] md:bg-size-[48px_48px] pointer-events-none z-1" />

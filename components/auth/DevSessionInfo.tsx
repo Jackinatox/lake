@@ -11,11 +11,14 @@ function DevSessionInfo() {
     const [mounted, setMounted] = useState(false);
     useEffect(() => setMounted(true), []);
 
+    // Without a session there is nothing to show, and an empty box would push the footer down
+    if (!mounted || !session?.user) return null;
+
     return (
         <div>
             {' '}
             <pre className="wrap-break-word whitespace-pre-wrap bg-muted p-4 rounded text-xs ">
-                {mounted ? JSON.stringify(session?.user, null, 2) : null}
+                {JSON.stringify(session.user, null, 2)}
             </pre>
         </div>
     );

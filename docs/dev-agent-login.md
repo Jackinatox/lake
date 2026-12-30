@@ -20,7 +20,8 @@ Open one of these URLs in the browser. Each one sets the session cookie and redi
 Use a separate `user=` slug when a test needs a fresh or isolated account.
 
 - Every persona has the password `agent-dev-password`, and its username is the slug with `-`
-  replaced by `_`. That lets the normal `/login` form be tested too.
+  replaced by `_`. That lets the normal `/login` form be tested too
+  (it opens via the "Login mit E-Mail" link).
 - Every call resets the persona so it can log in: email verified, unbanned, no 2FA, the
   requested role, the known password. Data the user owns (servers, orders, tickets) is left alone.
 - With curl, keep the cookie jar: `curl -c jar -b jar http://localhost:3000/api/dev/login`.
@@ -61,5 +62,5 @@ there.
   and don't block the submit button.
 - `lib/startup.ts`: the `*_TURNSTILE_*` env vars are only required outside `next dev`.
 
-Registration itself is OAuth-only (`disableSignUp: true`, and `register-form.tsx` shows only
-Discord/Google), so agents create users through `/api/dev/login`, not through a form.
+Registration itself is OAuth-only (`disableSignUp: true`): the first Discord/Google login on `/login`
+creates the account, and `/register` only redirects there. So agents create users through `/api/dev/login`, not through a form.

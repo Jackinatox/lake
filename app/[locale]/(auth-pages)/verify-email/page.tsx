@@ -122,7 +122,6 @@ export default function VerifyEmailPage() {
                             <>
                                 <div className="space-y-2 text-sm text-muted-foreground">
                                     <p>{t('tips.checkSpam')}</p>
-                                    <p>{t('tips.typo')}</p>
                                     <p>{t('tips.contact')}</p>
                                 </div>
 

@@ -513,29 +513,14 @@
     }
   },
   "RegisterLogin": {
-    "title": "Welcome",
-    "subtitle": "Register with your Discord or Google account.",
-    "security": {
-      "title": "Email Registration Notice",
-      "description": "To protect against spam, creating new accounts via email has been disabled. Login with existing accounts remains possible."
-    },
-    "oauth": {
-      "discord": "Register with Discord",
-      "google": "Register with Google"
-    },
-    "alreadyAccount": {
-      "text": "Already have an account?",
-      "login": "Login"
-    },
     "login": {
-      "title": "Welcome back",
-      "subtitle": "Login with your Discord or Google account.",
-      "oauthDiscord": "Login with Discord",
-      "oauthGoogle": "Login with Google",
-      "orContinueWith": "Or continue with",
+      "title": "Log in or create an account",
+      "oauthDiscord": "Continue with Discord",
+      "oauthGoogle": "Continue with Google",
+      "showEmailForm": "Login with email",
+      "orContinueWith": "or for existing accounts",
       "fields": {
         "emailOrUsername": "Email or Username",
-        "emailOrUsernamePlaceholder": "Email or username",
         "email": "Email",
         "emailPlaceholder": "mail@example.com",
         "password": "Password",
@@ -544,10 +529,6 @@
       "button": {
         "loggingIn": "Logging in...",
         "login": "Login"
-      },
-      "noAccount": {
-        "text": "Don't have an account?",
-        "signUp": "Sign up"
       },
       "errors": {
         "loginFailed": "Login failed",
@@ -565,7 +546,8 @@
         "backupLabel": "Backup Code",
         "backupPlaceholder": "xxxxxxxx",
         "error": "Invalid code. Please try again."
-      }
+      },
+      "newAccountNotice": "If you create a new account, you accept our <terms>Terms of Service</terms>. See our <privacy>Privacy Policy</privacy> for how we handle your data."
     },
     "forgotPassword": {
       "title": "Forgot your password?",
@@ -618,18 +600,12 @@
       },
       "tips": {
         "checkSpam": "Check your spam or junk folder if you don't see the email.",
-        "contact": "Still nothing? Contact support and we'll help you out.",
-        "typo": "Used the wrong email during sign up? Register again with the correct address."
+        "contact": "Still nothing? Contact support and we'll help you out."
       },
       "cta": {
         "dashboard": "Go to dashboard"
       },
       "backToLogin": "Back to login"
-    },
-    "orContinueWith": "Or continue with",
-    "username": {
-      "available": "Username is available",
-      "taken": "Username is already taken"
     },
     "fields": {
       "name": "Full Name",
@@ -656,18 +632,6 @@
       "currentPasswordRequired": "Current password is required",
       "invalidCurrentPassword": "Current password is incorrect"
     },
-    "errors": {
-      "registrationFailedTryAgain": "Registration failed. Please try again.",
-      "registrationFailed": "Registration failed"
-    },
-    "success": {
-      "registration": "Registration successful!"
-    },
-    "button": {
-      "registering": "Registering...",
-      "register": "Register"
-    },
-    "disclaimer": "By clicking continue, you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
     "changePassword": {
       "title": "Change your password",
       "subtitle": "Enter your current password and choose a new one.",

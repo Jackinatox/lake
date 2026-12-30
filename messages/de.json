@@ -525,29 +525,14 @@
     }
   },
   "RegisterLogin": {
-    "title": "Willkommen",
-    "subtitle": "Registriere Dich mit Deinem Discord- oder Google-Konto.",
-    "security": {
-      "title": "Hinweis zur Email-Registrierung",
-      "description": "Um gegen Spam zu schützen, wurde das anlegen neuer Konten über Email deaktiviert. Der Login mit bestehenden Konten ist weiterhin möglich."
-    },
-    "oauth": {
-      "discord": "Mit Discord registrieren",
-      "google": "Mit Google registrieren"
-    },
-    "alreadyAccount": {
-      "text": "Du hast bereits ein Konto?",
-      "login": "Anmelden"
-    },
     "login": {
-      "title": "Willkommen zurück",
-      "subtitle": "Melde Dich mit Deinem Discord- oder Google-Konto an.",
-      "oauthDiscord": "Mit Discord anmelden",
-      "oauthGoogle": "Mit Google anmelden",
-      "orContinueWith": "Oder weiter mit",
+      "title": "Anmelden oder Konto erstellen",
+      "oauthDiscord": "Weiter mit Discord",
+      "oauthGoogle": "Weiter mit Google",
+      "showEmailForm": "Login mit E-Mail",
+      "orContinueWith": "oder für bestehende Konten",
       "fields": {
         "emailOrUsername": "E-Mail oder Benutzername",
-        "emailOrUsernamePlaceholder": "E-Mail oder Benutzername",
         "email": "E-Mail",
         "emailPlaceholder": "mail@beispiel.de",
         "password": "Passwort",
@@ -574,10 +559,7 @@
         "backupPlaceholder": "xxxxxxxx",
         "error": "Ungültiger Code. Bitte versuche es erneut."
       },
-      "noAccount": {
-        "signUp": "Registrieren",
-        "text": "Noch keinen Account?"
-      }
+      "newAccountNotice": "Wenn Du ein neues Konto erstellst, akzeptierst Du unsere <terms>AGB</terms>. Hinweise zum Datenschutz findest Du in der <privacy>Datenschutzerklärung</privacy>."
     },
     "forgotPassword": {
       "title": "Passwort vergessen?",
@@ -630,18 +612,12 @@
       },
       "tips": {
         "checkSpam": "Schau auch im Spam- oder Junk-Ordner nach, falls Du nichts findest.",
-        "contact": "Immer noch nichts? Wende Dich an den Support, wir helfen Dir weiter.",
-        "typo": "Vertippt bei der Anmeldung? Registriere Dich mit der richtigen Adresse erneut."
+        "contact": "Immer noch nichts? Wende Dich an den Support, wir helfen Dir weiter."
       },
       "cta": {
         "dashboard": "Zur Übersicht"
       },
       "backToLogin": "Zurück zum Login"
-    },
-    "orContinueWith": "Oder fahre fort mit",
-    "username": {
-      "available": "Benutzername ist verfügbar",
-      "taken": "Benutzername ist bereits vergeben"
     },
     "fields": {
       "name": "Vollständiger Name",
@@ -668,18 +644,6 @@
       "currentPasswordRequired": "Aktuelles Passwort ist erforderlich",
       "invalidCurrentPassword": "Aktuelles Passwort ist falsch"
     },
-    "errors": {
-      "registrationFailedTryAgain": "Registrierung fehlgeschlagen. Bitte versuche es erneut.",
-      "registrationFailed": "Registrierung fehlgeschlagen"
-    },
-    "success": {
-      "registration": "Registrierung erfolgreich!"
-    },
-    "button": {
-      "registering": "Registriere...",
-      "register": "Registrieren"
-    },
-    "disclaimer": "Durch Klicken auf Weiter stimmst Du unseren <terms>Nutzungsbedingungen</terms> und unserer <privacy>Datenschutzerklärung</privacy> zu.",
     "changePassword": {
       "title": "Passwort ändern",
       "subtitle": "Gib Dein aktuelles Passwort ein und wähle ein neues.",

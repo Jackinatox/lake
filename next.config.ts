@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
         GIT_COMMIT: sh('git rev-parse --short HEAD'),
         GIT_COMMIT_TIME: sh('git log -1 --format=%cI'),
     },
+    // Accounts are created on /login (Discord/Google). Temporary, so browsers do not cache the
+    // redirect in case /register comes back.
+    async redirects() {
+        return [
+            { source: '/register', destination: '/login', permanent: false },
+            { source: '/:locale(de|en)/register', destination: '/:locale/login', permanent: false },
+        ];
+    },
     images: {
         // URL-based remotePatterns for Next.js 15+
         // remotePatterns: [
