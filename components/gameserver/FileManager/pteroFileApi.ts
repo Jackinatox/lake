@@ -21,6 +21,29 @@ export class UploadAbortedError extends Error {
     }
 }
 
+export type UploadErrorCode = 'FILE_TOO_LARGE' | 'BAD_REQUEST' | 'HTTP_ERROR' | 'NETWORK_ERROR';
+
+export class FileUploadError extends Error {
+    readonly code: UploadErrorCode;
+    readonly status: number;
+    readonly serverMessage?: string;
+
+    constructor(
+        message: string,
+        options: {
+            code: UploadErrorCode;
+            status: number;
+            serverMessage?: string;
+        },
+    ) {
+        super(message);
+        this.name = 'FileUploadError';
+        this.code = options.code;
+        this.status = options.status;
+        this.serverMessage = options.serverMessage;
+    }
+}
+
 /** Thrown by `readFile` when the file does not exist (HTTP 404). */
 export class FileNotFoundError extends Error {
     constructor(filePath: string) {
@@ -219,6 +242,84 @@ export function isUploadAbortedError(error: unknown): error is UploadAbortedErro
     return error instanceof UploadAbortedError;
 }
 
+export function isFileUploadError(error: unknown): error is FileUploadError {
+    return error instanceof FileUploadError;
+}
+
+const FILE_TOO_LARGE_PATTERN =
+    /\b(?:too large|larger than\b.*?\b(?:file\s+|upload\s+)?size|max(?:imum)?\s+(?:file\s+|upload\s+|body\s+)+(?:size|limit)|exceeds?\s+(?:the\s+)?(?:(?:max(?:imum)?|allowed)\s+)?(?:(?:file|upload|body)\s+)+(?:size|limit)|(?:file|upload)\s+size\s+limit|upload\s+limit|maxbytes)/i;
+
+function extractErrorMessage(responseText: string): string | undefined {
+    const trimmed = responseText.trim();
+    if (!trimmed) return undefined;
+
+    try {
+        const parsed = JSON.parse(trimmed) as {
+            error?: unknown;
+            message?: unknown;
+            errors?: Array<{ detail?: unknown; message?: unknown }>;
+        };
+
+        if (typeof parsed.error === 'string' && parsed.error.trim()) {
+            return parsed.error.trim();
+        }
+        if (typeof parsed.message === 'string' && parsed.message.trim()) {
+            return parsed.message.trim();
+        }
+        if (Array.isArray(parsed.errors)) {
+            const firstDetail = parsed.errors
+                .map((item) =>
+                    typeof item?.detail === 'string'
+                        ? item.detail.trim()
+                        : typeof item?.message === 'string'
+                          ? item.message.trim()
+                          : '',
+                )
+                .find(Boolean);
+            if (firstDetail) {
+                return firstDetail;
+            }
+        }
+    } catch {
+        // Ignore raw HTML error pages from reverse proxies; preserve plain text messages
+        if (!/^<!doctype html|^<html[\s>]/i.test(trimmed) && !/<[a-z][\s\S]*>/i.test(trimmed)) {
+            return trimmed.slice(0, 300);
+        }
+    }
+
+    return undefined;
+}
+
+function createUploadResponseError(status: number, responseText: string): FileUploadError {
+    const serverMessage = extractErrorMessage(responseText);
+    const matchesSizeLimitText = FILE_TOO_LARGE_PATTERN.test(serverMessage ?? responseText);
+
+    if (status === 413 || (status === 400 && matchesSizeLimitText)) {
+        return new FileUploadError(
+            serverMessage || `Upload failed: file exceeds maximum allowed size (HTTP ${status})`,
+            {
+                code: 'FILE_TOO_LARGE',
+                status,
+                serverMessage,
+            },
+        );
+    }
+
+    if (status === 400) {
+        return new FileUploadError(serverMessage || `Upload rejected by server (HTTP ${status})`, {
+            code: 'BAD_REQUEST',
+            status,
+            serverMessage,
+        });
+    }
+
+    return new FileUploadError(serverMessage || `Upload failed with status ${status}`, {
+        code: 'HTTP_ERROR',
+        status,
+        serverMessage,
+    });
+}
+
 export function uploadFiles(
     serverId: string,
     directory: string,
@@ -263,8 +364,16 @@ export function uploadFiles(
             );
 
             if (!signedResponse.ok) {
-                const message = await signedResponse.text();
-                throw new Error(message || `Failed to get upload URL: ${signedResponse.status}`);
+                const responseText = await signedResponse.text();
+                const serverMessage = extractErrorMessage(responseText);
+                throw new FileUploadError(
+                    serverMessage || `Failed to get upload URL: ${signedResponse.status}`,
+                    {
+                        code: 'HTTP_ERROR',
+                        status: signedResponse.status,
+                        serverMessage,
+                    },
+                );
             }
 
             const signedData = await signedResponse.json();
@@ -291,11 +400,24 @@ export function uploadFiles(
                         onProgress?.(100);
                         resolve();
                     } else {
-                        reject(new Error(`Upload failed with status ${xhr?.status ?? 0}`));
+                        const status = xhr?.status ?? 0;
+                        let responseText = '';
+                        try {
+                            responseText = xhr?.responseText ?? '';
+                        } catch {
+                            responseText = '';
+                        }
+                        reject(createUploadResponseError(status, responseText));
                     }
                 };
 
-                xhr.onerror = () => reject(new Error('Upload failed'));
+                xhr.onerror = () =>
+                    reject(
+                        new FileUploadError('Upload failed', {
+                            code: 'NETWORK_ERROR',
+                            status: 0,
+                        }),
+                    );
                 xhr.onabort = () => reject(new UploadAbortedError());
 
                 if (abortController.signal.aborted) {

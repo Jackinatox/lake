@@ -48,7 +48,7 @@ function MinecraftSettings({ server, apiKey }: MinecraftSettingsProps) {
                 apiKey={apiKey}
                 title="Java Version"
                 ptSelectedDockerImage={server.docker_image}
-                hint="Du kannst die Java-Version ändern, wenn du willst, aber die ausgewählte sollte funktionieren."
+                hint="Du kannst die Java-Version ändern, wenn Du willst, aber die ausgewählte sollte funktionieren."
             />
 
             <div className="flex items-start gap-2">

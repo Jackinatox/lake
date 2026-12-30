@@ -210,6 +210,8 @@ class Logger {
                 ? `[${entry.level}] [${entry.type}] ${entry.message}\n${formattedDetails}\n`
                 : `[${entry.level}] [${entry.type}] ${entry.message}\n`;
             process.stdout.write(line);
+            // Build workers have no database. Keep their diagnostics on stdout.
+            if (process.env.LAKE_BUILD === '1') return;
 
             const sanitizedDetails = entry.details
                 ? JSON.parse(JSON.stringify(entry.details, (_, v) => (v === undefined ? null : v)))

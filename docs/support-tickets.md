@@ -2,17 +2,17 @@
 
 Customers open tickets and chat with admins in a messaging-style thread. Admins work them from
 an inbox with assignment, priorities, internal notes and an audit trail. All "contact support"
-links (menu, footer, error pages, emails, suspension links) point here. The **legacy
-`SupportTicket` system** (`/support` contact form → `app/api/tickets/route.ts`, `/admin/tickets`)
-is still reachable but deprecated: both pages show a banner linking to the new pages, and it is
-due for removal (see below).
+links (menu, footer, error pages, emails, suspension links) point here, and `/support` redirects
+to `/support/tickets` (preserving query parameters). The legacy `SupportTicket` UI, API, actions
+and email templates have been removed; only the Prisma model/enum remain until dropped via
+migration (see below).
 
 ## Routes
 
 | URL | File | Notes |
 | --- | --- | --- |
-| `/support/tickets` | `app/[locale]/support/tickets/page.tsx` | The support page: the customer's tickets (`?view=closed` for closed ones; a sign-in hint when logged out), the single "New ticket" button and a deliberately low-key email fallback (`SupportEmailHint`). `?category=&subject=&server=` are forwarded to the form, so the legacy `/support` deep links work once they point here. |
-| `/support/tickets/new` | `…/tickets/new/{page,NewTicketForm}.tsx` | Below the category picker: `categories.*.description` + the one-line `categories.*.examples` hint. Prefill: `?category=` (enum value), `?subject=`, `?server=` (Pterodactyl id from the dashboard URL). A SUSPENSION ticket preselects the only suspended server. |
+| `/support/tickets` | `app/[locale]/support/tickets/page.tsx` | The support page: the customer's tickets (`?view=closed` for closed ones; a sign-in hint when logged out), the single "New ticket" button and a deliberately low-key email fallback (`SupportEmailHint`). `?category=&subject=&message=&server=` are forwarded to the form, so the legacy `/support` deep links work once they point here. |
+| `/support/tickets/new` | `…/tickets/new/{page,NewTicketForm}.tsx` | Below the category picker: `categories.*.description` + the one-line `categories.*.examples` hint. Prefill: `?category=` (enum value), `?subject=`, `?message=`, `?server=` (Pterodactyl id from the dashboard URL). A SUSPENSION ticket preselects the only suspended server. |
 | `/support/tickets/[ticketId]` | `…/tickets/[ticketId]/*` | Chat view; `ticketId` is the cuid |
 | `/admin/support` | `app/[locale]/admin/support/page.tsx` | Inbox; filters live in the URL: `view`, `category`, `priority`, `sort`, `q`, `userId`, `serverId`, `page` |
 | `/admin/support/[number]` | `app/[locale]/admin/support/[number]/page.tsx` | Admin detail; uses the human ticket number |
@@ -131,14 +131,16 @@ emails. When it changes a ticket it must keep the same invariants as lake:
 Typical rules: `RESOLVED` for N days (`statusChangedAt`) → `CLOSED`; `WAITING_FOR_CUSTOMER` for N
 days → `RESOLVED` (optionally with a reminder first).
 
-## Removing the legacy system (not done yet)
+## Removing the legacy system
 
-Links already point at the new pages; suspension links go straight to
-`/support/tickets/new?category=SUSPENSION&subject=…&server=<ptServerId>`.
+The legacy UI (`/support` contact form, `/admin/tickets`), `/api/tickets` route, server action,
+email templates, validation schemas, and `getHelp.*` translations have been removed. `/support`
+now redirects to `/support/tickets` (preserving query parameters), and `/api/status` +
+`/api/promExport` query the `Ticket` table.
 
-1. Redirect `/support` to `/support/tickets` (keeping the query string, which the new page
-   forwards to the form) and delete `app/[locale]/support/{page,HelpComponent,ContactForm,
-   EmailAndCopyButton}.tsx` plus the `getHelp.*` keys that only they use.
-2. Remove `/admin/tickets` and its card on `/admin`, update the ticket counts in
-   `app/api/status/route.ts`, then the legacy route, actions, templates, `SupportTicket` and
-   `TicketStatus`.
+**Remaining TODO (database migration):**
+1. In `prisma/schema.prisma`, remove `model SupportTicket`, `enum TicketStatus`, and the
+   `SupportTicket SupportTicket[]` relation on `User` (all marked with
+   `TODO(legacy-support-tickets)`).
+2. Run `bunx prisma migrate dev --name remove_legacy_support_tickets` and `bunx prisma generate`
+   (and apply the migration to production when ready).

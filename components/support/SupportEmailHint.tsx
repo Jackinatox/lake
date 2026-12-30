@@ -8,15 +8,14 @@ import { useTranslations } from 'next-intl';
 /** Low-key email fallback below the ticket list; tickets stay the preferred channel. */
 export default function SupportEmailHint({ email }: { email: string }) {
     const t = useTranslations('supportTickets.landing');
-    const tHelp = useTranslations('getHelp');
     const { toast } = useToast();
 
     const handleCopy = async () => {
         try {
             await navigator.clipboard.writeText(email);
-            toast({ title: tHelp('copyEmailSuccess'), description: email });
+            toast({ title: t('copyEmailSuccess'), description: email });
         } catch {
-            toast({ title: tHelp('copyEmailError'), variant: 'destructive' });
+            toast({ title: t('copyEmailError'), variant: 'destructive' });
         }
     };
 
@@ -46,7 +45,7 @@ export default function SupportEmailHint({ email }: { email: string }) {
                 className="shrink-0 gap-1.5 self-start sm:self-center"
             >
                 <Copy className="h-3.5 w-3.5" />
-                {tHelp('copyEmail')}
+                {t('copyEmail')}
             </Button>
         </div>
     );

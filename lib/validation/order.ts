@@ -1,4 +1,4 @@
-import { RefundServerAction, RefundType, TicketCategory } from '@/app/client/generated/enums';
+import { RefundServerAction, RefundType } from '@/app/client/generated/enums';
 import { FTP_PASSWORD_MAX_LENGTH, FTP_PASSWORD_MIN_LENGTH } from '@/app/GlobalConstants';
 import type { GameConfig } from '@/models/config';
 import {
@@ -177,12 +177,34 @@ export const checkoutConfiguredParamsSchema = z.object({
     resourceTierId: integerRangeSchema('Resource tier', 1, 10_000),
 });
 
+// Upgrade and/or extend a paid server. Disk/backups/ports come from the tier,
+// the location is the server's own (no location switch yet). See docs/server-upgrade.md.
 export const checkoutUpgradeParamsSchema = z.object({
     type: z.literal('UPGRADE'),
     locale: localeSchema,
     ptServerId: serverIdentifierSchema,
     resourceTierId: integerRangeSchema('Resource tier', 1, 10_000),
-    upgradeConfig: upgradeHardwareConfigSchema,
+    cpuPercent: integerRangeSchema('CPU', 100, 3_200),
+    ramMb: integerRangeSchema('RAM', 512, 262_144),
+    extendDays: upgradeDurationSchema,
+});
+
+// Free change of a paid server (downgrade or rebalance), paid with runtime instead of money.
+// `acceptedDeltaDays` is the expiry shift the user confirmed; the action never applies a worse
+// one. See docs/server-upgrade.md.
+export const runtimeChangeParamsSchema = z.object({
+    ptServerId: serverIdentifierSchema,
+    resourceTierId: integerRangeSchema('Resource tier', 1, 10_000),
+    cpuPercent: integerRangeSchema('CPU', 100, 3_200),
+    ramMb: integerRangeSchema('RAM', 512, 262_144),
+    acceptedDeltaDays: integerRangeSchema('Accepted runtime change', -100_000, 100_000),
+    /** The server as shown when the user confirmed: `acceptedDeltaDays` is relative to it */
+    basedOn: z.object({
+        expiresAt: z.coerce.date(),
+        cpuPercent: z.number().int(),
+        ramMb: z.number().int(),
+        resourceTierId: z.number().int(),
+    }),
 });
 
 export const checkoutToPayedParamsSchema = z.object({
@@ -238,12 +260,6 @@ export const adminRefundSchema = z.object({
     serverAction: z.nativeEnum(RefundServerAction),
     reason: z.string().trim().max(1_000, 'Reason is too long').optional(),
     internalNote: z.string().trim().max(2_000, 'Internal note is too long').optional(),
-});
-
-export const supportTicketSchema = z.object({
-    subject: optionalStringSchema(120),
-    description: requiredStringSchema('Message', 2_000),
-    category: z.nativeEnum(TicketCategory).optional(),
 });
 
 export const ftpPasswordUpdateSchema = z.object({

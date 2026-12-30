@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition, useMemo } from 'react';
+import { Fragment, useEffect, useState, useTransition, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { useTheme } from 'next-themes';
@@ -10,6 +10,15 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from '@/components/ui/table';
+import { cn } from '@/lib/utils';
 import {
     Dialog,
     DialogContent,
@@ -510,5 +519,245 @@ export function DeleteButton({ id, keyName }: DeleteButtonProps) {
                 </AlertDialogContent>
             </AlertDialog>
         </>
+    );
+}
+
+// ─── Key-Value table with category filter ────────────────────────────────────
+
+const typeBadgeColor: Record<KeyValueType, string> = {
+    STRING: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
+    TEXT: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
+    JSON: 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200',
+    NUMBER: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
+    BOOLEAN: 'bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200',
+};
+
+function formatValue(row: KeyValueRow): string {
+    switch (row.type) {
+        case 'STRING':
+            return row.string ? row.string.slice(0, 80) + (row.string.length > 80 ? '…' : '') : '—';
+        case 'TEXT':
+            return row.string ? row.string.slice(0, 30) + (row.string.length > 30 ? '…' : '') : '—';
+        case 'JSON':
+            try {
+                const s = JSON.stringify(row.json);
+                return s ? s.slice(0, 80) + (s.length > 80 ? '…' : '') : '—';
+            } catch {
+                return '—';
+            }
+        case 'NUMBER':
+            return row.number !== null && row.number !== undefined ? String(row.number) : '—';
+        case 'BOOLEAN':
+            return row.boolean !== null && row.boolean !== undefined ? String(row.boolean) : '—';
+        default:
+            return '—';
+    }
+}
+
+type CategoryGroup = {
+    category: string | null;
+    entries: KeyValueRow[];
+};
+
+type CategoryFilter =
+    { kind: 'all' } | { kind: 'uncategorized' } | { kind: 'category'; value: string };
+
+function groupByCategory(entries: KeyValueRow[]): CategoryGroup[] {
+    const groups = new Map<string, CategoryGroup>();
+
+    entries.forEach((entry) => {
+        const groupKey = entry.category?.trim() || '';
+        const existing = groups.get(groupKey);
+
+        if (existing) {
+            existing.entries.push(entry);
+            return;
+        }
+
+        groups.set(groupKey, {
+            category: groupKey || null,
+            entries: [entry],
+        });
+    });
+
+    return Array.from(groups.values()).sort((a, b) => {
+        if (a.category === null) return 1;
+        if (b.category === null) return -1;
+
+        return a.category.localeCompare(b.category);
+    });
+}
+
+function matchesFilter(group: CategoryGroup, filter: CategoryFilter): boolean {
+    if (filter.kind === 'all') return true;
+    if (filter.kind === 'uncategorized') return group.category === null;
+    return group.category === filter.value;
+}
+
+function isSameFilter(a: CategoryFilter, b: CategoryFilter): boolean {
+    if (a.kind !== b.kind) return false;
+    if (a.kind === 'category' && b.kind === 'category') return a.value === b.value;
+    return true;
+}
+
+interface KeyValueTableProps {
+    entries: KeyValueRow[];
+    categories: string[];
+}
+
+export function KeyValueTable({ entries, categories }: KeyValueTableProps) {
+    const [selectedFilter, setSelectedFilter] = useState<CategoryFilter>({ kind: 'all' });
+
+    const groupedEntries = useMemo(() => groupByCategory(entries), [entries]);
+
+    const activeFilter = useMemo<CategoryFilter>(() => {
+        if (selectedFilter.kind === 'all') return selectedFilter;
+        const stillExists = groupedEntries.some((group) => matchesFilter(group, selectedFilter));
+        return stillExists ? selectedFilter : { kind: 'all' };
+    }, [groupedEntries, selectedFilter]);
+
+    useEffect(() => {
+        if (!isSameFilter(activeFilter, selectedFilter)) {
+            setSelectedFilter(activeFilter);
+        }
+    }, [activeFilter, selectedFilter]);
+
+    const visibleGroups = useMemo(
+        () => groupedEntries.filter((group) => matchesFilter(group, activeFilter)),
+        [groupedEntries, activeFilter],
+    );
+
+    const filterOptions: Array<{
+        key: string;
+        label: string;
+        count: number;
+        filter: CategoryFilter;
+    }> = [
+        {
+            key: '__all',
+            label: 'All',
+            count: entries.length,
+            filter: { kind: 'all' },
+        },
+        ...groupedEntries.map((group) => ({
+            key: group.category === null ? '__uncategorized' : `cat:${group.category}`,
+            label: group.category ?? 'Uncategorized',
+            count: group.entries.length,
+            filter:
+                group.category === null
+                    ? ({ kind: 'uncategorized' } as const)
+                    : ({ kind: 'category', value: group.category } as const),
+        })),
+    ];
+
+    return (
+        <div className="space-y-4">
+            {groupedEntries.length > 1 && (
+                <div
+                    role="group"
+                    aria-label="Filter by category"
+                    className="flex flex-wrap items-center gap-2"
+                >
+                    {filterOptions.map((option) => {
+                        const isActive = isSameFilter(activeFilter, option.filter);
+
+                        return (
+                            <Button
+                                key={option.key}
+                                type="button"
+                                size="sm"
+                                variant={isActive ? 'default' : 'outline'}
+                                aria-pressed={isActive}
+                                onClick={() => setSelectedFilter(option.filter)}
+                                className="h-8 gap-1.5"
+                            >
+                                <span>{option.label}</span>
+                                <span className="text-xs opacity-70 tabular-nums">
+                                    {option.count}
+                                </span>
+                            </Button>
+                        );
+                    })}
+                </div>
+            )}
+
+            <div className="rounded-lg border">
+                <Table className="min-w-[860px] table-fixed">
+                    <colgroup>
+                        <col className="w-[34%]" />
+                        <col className="w-[7.5rem]" />
+                        <col className="w-[30%]" />
+                        <col className="w-[13.75rem]" />
+                        <col className="w-[9rem]" />
+                    </colgroup>
+                    <TableHeader>
+                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                            <TableHead>Variable</TableHead>
+                            <TableHead>Type</TableHead>
+                            <TableHead>Value</TableHead>
+                            <TableHead>Note</TableHead>
+                            <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {visibleGroups.map((group) => (
+                            <Fragment
+                                key={
+                                    group.category === null
+                                        ? '__uncategorized'
+                                        : `cat:${group.category}`
+                                }
+                            >
+                                <TableRow className="border-y-2 border-y-border bg-muted/70 hover:bg-muted/70">
+                                    <TableCell colSpan={5} className="px-4 py-4">
+                                        <div className="flex items-center justify-between gap-4 border-l-4 border-l-primary pl-3">
+                                            <div>
+                                                <p className="text-base font-semibold">
+                                                    {group.category ?? 'Uncategorized'}
+                                                </p>
+                                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                                    {group.entries.length}{' '}
+                                                    {group.entries.length === 1
+                                                        ? 'entry'
+                                                        : 'entries'}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    </TableCell>
+                                </TableRow>
+                                {group.entries.map((row) => (
+                                    <TableRow key={row.id}>
+                                        <TableCell>
+                                            <span className="block break-all font-mono text-sm font-semibold">
+                                                {row.key}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell>
+                                            <span
+                                                className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${typeBadgeColor[row.type]}`}
+                                            >
+                                                {row.type}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell className="truncate text-xs text-muted-foreground">
+                                            {formatValue(row)}
+                                        </TableCell>
+                                        <TableCell className="truncate text-xs text-muted-foreground">
+                                            {row.note ?? '—'}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex justify-end gap-2">
+                                                <EntryDialog entry={row} categories={categories} />
+                                                <DeleteButton id={row.id} keyName={row.key} />
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </Fragment>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
+        </div>
     );
 }

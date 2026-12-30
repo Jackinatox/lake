@@ -36,7 +36,7 @@ import { cn } from '@/lib/utils';
 import { GameServerAdminRow } from '@/models/prisma';
 import { EditServerDialog } from './EditServerDialog';
 import ServerRow from './ServerRow';
-import type { SortKey, SortState } from './types';
+import type { ServerPayments, SortKey, SortState } from './types';
 import type { ServerWingsResult } from '@/lib/Pterodactyl/serverWings';
 import { useServerParams } from './useServerParams';
 
@@ -46,6 +46,8 @@ type ServerListProps = {
     errorCounts: Record<string, number>;
     /** Wing per `ptAdminId`, or why the worker could not say (2 s timeout). */
     serverWings: ServerWingsResult;
+    /** Paid orders and refunds per server id — the Paid column. */
+    payments: Record<string, ServerPayments>;
     totalCount: number;
     page: number;
     limit: number;
@@ -54,7 +56,7 @@ type ServerListProps = {
     suspensionDefaultReason: string;
 };
 
-const COLUMNS: { key: SortKey | null; label: string; className: string }[] = [
+const COLUMNS: { key: SortKey | null; label: string; title?: string; className: string }[] = [
     { key: 'name', label: 'Server', className: 'min-w-0 flex-1' },
     { key: null, label: 'Owner', className: 'hidden w-36 shrink-0 md:block' },
     { key: null, label: 'Game', className: 'hidden w-20 shrink-0 xl:block' },
@@ -62,8 +64,19 @@ const COLUMNS: { key: SortKey | null; label: string; className: string }[] = [
     { key: null, label: 'Wing', className: 'hidden w-20 shrink-0 xl:block' },
     { key: 'ram', label: 'CPU · RAM · Disk', className: 'hidden w-32 shrink-0 truncate lg:block' },
     { key: null, label: 'Backups · Ports', className: 'hidden w-28 shrink-0 truncate lg:block' },
-    { key: 'price', label: 'Price', className: 'w-14 shrink-0 text-right' },
-    { key: 'created', label: 'Booked', className: 'w-20 shrink-0 text-right' },
+    // Not sortable: the total is summed from the orders, which Prisma cannot order by
+    {
+        key: null,
+        label: 'Paid',
+        title: 'Total paid for this server (all orders, minus refunds)',
+        className: 'w-16 shrink-0 text-right',
+    },
+    {
+        key: 'created',
+        label: 'Created',
+        title: 'First booking — when the server was ordered',
+        className: 'w-20 shrink-0 text-right',
+    },
     { key: 'expires', label: 'Expires', className: 'w-16 shrink-0 text-right' },
     { key: null, label: 'PT ID', className: 'hidden w-20 shrink-0 md:block' },
     { key: null, label: '', className: 'w-12 shrink-0' },
@@ -74,6 +87,7 @@ export default function ServerList({
     servers,
     errorCounts,
     serverWings,
+    payments,
     totalCount,
     page,
     limit,
@@ -211,7 +225,11 @@ export default function ServerList({
                     <span className="w-3 shrink-0" />
                     <span className="w-2 shrink-0" />
                     {COLUMNS.map((column) => (
-                        <span key={column.label || column.className} className={column.className}>
+                        <span
+                            key={column.label || column.className}
+                            className={column.className}
+                            title={column.title}
+                        >
                             {column.key ? (
                                 <button
                                     type="button"
@@ -246,6 +264,7 @@ export default function ServerList({
                             key={server.id}
                             server={server}
                             errorCount={errorCounts[server.id] ?? 0}
+                            payments={payments[server.id]}
                             wing={
                                 serverWings.ok && server.ptAdminId
                                     ? (serverWings.wings[server.ptAdminId] ?? null)

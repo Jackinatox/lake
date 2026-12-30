@@ -18,19 +18,30 @@ import {
     requestUserWithdrawal,
     WithdrawalEligibilityResult,
 } from '@/app/actions/refunds/requestRefund';
-import { Loader2, FileX2, MessageSquare } from 'lucide-react';
+import { OrderType } from '@/app/client/generated/browser';
+import { Loader2, FileX2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { Link } from '@/i18n/navigation';
+import { WithdrawalSupportButton } from './WithdrawalSupportButton';
 import { Euro } from '@/components/Euro';
 
 interface RefundRequestButtonProps {
     orderId: string;
     orderAmount: number;
+    orderType: OrderType;
+    className?: string;
 }
 
-export function RefundRequestButton({ orderId, orderAmount }: RefundRequestButtonProps) {
+export function RefundRequestButton({
+    orderId,
+    orderAmount,
+    orderType,
+    className,
+}: RefundRequestButtonProps) {
     const t = useTranslations('payments.withdrawal');
+    // Same split as `requestUserWithdrawal`: these orders are reverted (SHORTEN) to the
+    // previous order's build + expiry, every other order suspends the server.
+    const revertsOrder = orderType === 'UPGRADE' || orderType === 'RENEW';
     const { toast } = useToast();
     const router = useRouter();
     const [isPending, startTransition] = useTransition();
@@ -89,43 +100,43 @@ export function RefundRequestButton({ orderId, orderAmount }: RefundRequestButto
         <AlertDialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <Button
                 variant="outline"
-                size="icon"
-                className="h-8 w-8 md:h-9 md:w-9"
+                size="sm"
+                className={className}
                 onClick={handleCheckEligibility}
                 disabled={isChecking}
                 title={t('requestWithdrawal')}
             >
                 {isChecking ? (
-                    <Loader2 className="h-3.5 w-3.5 md:h-4 md:w-4 animate-spin" />
+                    <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                 ) : (
-                    <FileX2 className="h-3.5 w-3.5 md:h-4 md:w-4" />
+                    <FileX2 className="h-3.5 w-3.5 shrink-0" />
                 )}
+                {t('withdraw')}
             </Button>
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>{t('dialogTitle')}</AlertDialogTitle>
                     <AlertDialogDescription asChild>
                         <div className="space-y-3">
-                            {eligibility?.hasUpgradeOrders ? (
-                                <div className="space-y-3">
-                                    <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-3">
-                                        <p className="text-sm text-orange-600 dark:text-orange-400 font-medium">
-                                            {t('upgradeOrderExists')}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground mt-1.5">
-                                            {t('upgradeOrderExistsDetail')}
-                                        </p>
-                                    </div>
-                                    <Button variant="outline" className="w-full" asChild>
-                                        <Link href="/support/tickets">
-                                            <MessageSquare className="h-4 w-4 mr-2" />
-                                            {t('openSupportTicket')}
-                                        </Link>
-                                    </Button>
+                            {eligibility?.block ? (
+                                <div className="rounded-lg border border-orange-500/30 bg-orange-500/5 p-3 space-y-1.5">
+                                    <p className="text-sm text-orange-600 dark:text-orange-400 font-medium">
+                                        {t('supportRequired')}
+                                    </p>
+                                    <p className="text-sm text-foreground">
+                                        {t(`supportReason.${eligibility.block}`)}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground">
+                                        {t(
+                                            eligibility.eligible
+                                                ? 'supportPrefilledEligible'
+                                                : 'supportPrefilled',
+                                        )}
+                                    </p>
                                 </div>
                             ) : eligibility?.eligible ? (
                                 <>
-                                    <p>{t('eligible')}</p>
+                                    <p>{t(revertsOrder ? 'eligibleRevert' : 'eligible')}</p>
                                     <div className="rounded-lg bg-muted p-3 space-y-1 text-sm">
                                         <div className="flex justify-between">
                                             <span>{t('originalAmount')}:</span>
@@ -148,7 +159,11 @@ export function RefundRequestButton({ orderId, orderAmount }: RefundRequestButto
                                         </div>
                                     </div>
                                     <p className="text-xs text-muted-foreground mt-1.5">
-                                        {t('withdrawalNote')}
+                                        {t(
+                                            revertsOrder
+                                                ? 'withdrawalNoteRevert'
+                                                : 'withdrawalNote',
+                                        )}
                                     </p>
                                 </>
                             ) : (
@@ -161,7 +176,16 @@ export function RefundRequestButton({ orderId, orderAmount }: RefundRequestButto
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={isPending}>{t('cancel')}</AlertDialogCancel>
-                    {eligibility?.eligible && !eligibility?.hasUpgradeOrders && (
+                    {/* The support link is the main way forward here, so it is the primary
+                        footer action (inside the muted description it looked disabled). */}
+                    {eligibility?.block && (
+                        <WithdrawalSupportButton
+                            block={eligibility.block}
+                            orderReference={eligibility.orderReference}
+                            ptServerId={eligibility.ptServerId}
+                        />
+                    )}
+                    {eligibility?.eligible && !eligibility.block && (
                         <AlertDialogAction onClick={handleConfirmWithdrawal} disabled={isPending}>
                             {isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                             {t('confirm')}

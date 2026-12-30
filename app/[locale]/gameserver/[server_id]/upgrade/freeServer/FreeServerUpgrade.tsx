@@ -27,6 +27,8 @@ export default async function FreeServerUpgrade({ serverId, userId }: FreeServer
         return <NotAllowedMessage />;
     }
 
+    const initialNow = Date.now();
+
     return (
         <div className="w-full max-w-7xl mx-auto p-0 md:p-6">
             <FreeServerUpgradeClient
@@ -34,6 +36,7 @@ export default async function FreeServerUpgrade({ serverId, userId }: FreeServer
                 performanceOptions={performanceOptions}
                 minOptions={minOptions}
                 freeConfig={freeConfig}
+                initialNow={initialNow}
             />
         </div>
     );

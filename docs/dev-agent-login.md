@@ -6,6 +6,23 @@ Both depend on `isDevServer` (`lib/devMode.ts`, which is `NODE_ENV === 'developm
 deliberately ignore `DEPLOYMENT_ENV`: a production build always has `NODE_ENV=production`, so a
 wrong env var can't weaken auth on a deployed server.
 
+## Parallel worktrees
+
+T3 Setup copies the main checkout’s `.env` if missing, then runs `bun install` and
+`bunx prisma generate`. Repeat these steps manually for a plain Git worktree.
+
+Run `bun dev` in each linked checkout. Use the printed **Lake worktree login** URL.
+Stick to `localhost` even if Next displays `127.0.0.1`, since cookies are host-specific.
+The launcher prefers a port based on the checkout path and picks a free port if busy.
+An explicit `bun dev -p 4101` or `PORT=4101 bun dev` pins the port. It sets
+`BETTER_AUTH_URL` and `NEXT_PUBLIC_APP_URL` for that process only. Better Auth session
+cookies are scoped by port through their names. Other browser storage such as locale
+cookies may still be shared. Use separate browser profiles for complete cookie isolation.
+
+The main checkout keeps the configured domain and normal Next port selection.
+Use it for registered OAuth callbacks. For a custom network origin, invoke Next directly
+as in the VPN example below.
+
 ## How an agent logs in
 
 Open one of these URLs in the browser. Each one sets the session cookie and redirects:
@@ -41,12 +58,33 @@ Use a separate `user=` slug when a test needs a fresh or isolated account.
    can't be reached, this is only logged and the session still works, but the gameserver pages
    need `ptKey`.
 
+## Sharing from the VPN-only dev VM
+
+When running on the remote dev VM, the user can only reach it over VPN at
+**`10.1.17.5`**, and no port is forwarded. So `/api/dev/login` links are useless to them (the
+route only answers on a loopback `Host`, on purpose). When you start a temporary dev server for
+the user to look at:
+
+1. Start it on the VPN address, with auth pointed there (plain http → no `Secure` cookies, see
+   below):
+   `BETTER_AUTH_URL=http://10.1.17.5:<port> NEXT_PUBLIC_APP_URL=http://10.1.17.5:<port> DEV_EXTRA_ORIGINS=10.1.17.5 bun run --bun next dev -H 0.0.0.0 -p <port>`
+   (the worktree needs a `.env` — copy the main checkout's — plus `bun install` and
+   `bunx prisma generate`).
+2. Create/reset the persona yourself from the VM:
+   `curl -s -o /dev/null "http://localhost:<port>/api/dev/login?role=admin"`.
+3. Give the user `http://10.1.17.5:<port>/login` and the persona's credentials (e.g.
+   `agent-admin@example.com` / `agent-dev-password`) — never a `localhost` or `/api/dev/login` link.
+
 ## Using the app from localhost
 
-`BETTER_AUTH_URL` is the public https host, so Better Auth sets `__Secure-` cookies with the
-`Secure` flag. Browsers still accept those on `http://localhost` / `127.0.0.1` because those
-count as secure contexts. On a plain-http LAN IP like `http://10.1.17.5:3000` they are silently
-dropped, so browser login doesn't work there.
+When `BETTER_AUTH_URL` is the public https host, Better Auth sets `__Secure-` cookies with the
+`Secure` flag. Chrome/Firefox still accept those on `http://localhost` / `127.0.0.1` because
+those count as secure contexts, but Safari (and WebKit-based embedded browsers) drop them, so the
+login "works" (session created in the log) and the next page is logged out again. Fix: start the
+dev server with `BETTER_AUTH_URL=http://localhost:<port> NEXT_PUBLIC_APP_URL=http://localhost:<port>`
+(plain cookie names, no `Secure`). On a plain-http LAN IP like `http://10.1.17.5:3000` they are silently
+dropped, so browser login doesn't work there — unless the server is started with
+`BETTER_AUTH_URL` set to that http address, as in the section above.
 
 Better Auth rejects client-side auth POSTs (login form, sign-out, profile, 2FA) whose `Origin` is
 not trusted (`403 Invalid origin`). Under `next dev`, `auth.ts` adds a `trustedOrigins` function
@@ -63,4 +101,5 @@ there.
 - `lib/startup.ts`: the `*_TURNSTILE_*` env vars are only required outside `next dev`.
 
 Registration itself is OAuth-only (`disableSignUp: true`): the first Discord/Google login on `/login`
-creates the account, and `/register` only redirects there. So agents create users through `/api/dev/login`, not through a form.
+creates the account, and `/register` only redirects there. So agents create users through
+`/api/dev/login`, not through a form.

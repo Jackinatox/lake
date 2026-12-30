@@ -39,12 +39,16 @@ const nextConfig: NextConfig = {
         'scyed.com',
         'devlake.scyed.com',
         'devlakelars.scyed.com',
+        // e.g. DEV_EXTRA_ORIGINS=10.1.17.5 to open the dev server from a phone on the LAN
+        ...(process.env.DEV_EXTRA_ORIGINS?.split(',').filter(Boolean) ?? []),
     ],
 };
 
 function sh(cmd: string, fallback: string = 'unknown') {
     try {
-        return execSync(cmd).toString().trim();
+        return execSync(cmd, { stdio: ['ignore', 'pipe', 'pipe'] })
+            .toString()
+            .trim();
     } catch {
         return fallback; // e.g. shallow clone in CI without git history
     }

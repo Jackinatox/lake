@@ -46,7 +46,11 @@ export type GameServerAdminRow = Prisma.GameServerGetPayload<{
         gameData: { select: { id: true; name: true; slug: true } };
         resourceTier: { select: { id: true; name: true } };
     };
-}> & { suspensions: ActiveSuspension[] };
+}> & {
+    suspensions: ActiveSuspension[];
+    /** Newest paid upgrade that could not be applied (admin "Retry upgrade") */
+    ServerOrder: { id: string }[];
+};
 
 export type PackageWithCPURAM = Prisma.PackageGetPayload<{
     include: { location: { include: { cpu: true; ram: true } } };
@@ -68,7 +72,15 @@ export type FreeServerPayment = Prisma.GameServerOrderGetPayload<{
 export type PaymentWithRefunds = Prisma.GameServerOrderGetPayload<{
     include: {
         gameServer: { select: { ptServerId: true; status: true; type: true; id: true } };
-        refunds: { select: { amount: true; status: true; type: true; isAutomatic: true } };
+        refunds: {
+            select: {
+                amount: true;
+                status: true;
+                type: true;
+                isAutomatic: true;
+                serverAction: true;
+            };
+        };
     };
 }>;
 

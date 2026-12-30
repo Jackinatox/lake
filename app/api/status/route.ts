@@ -28,8 +28,8 @@ async function getDatabaseStats() {
         prisma.gameServerOrder.count({ where: { status: 'PAID' } }),
         prisma.gameData.count(),
         prisma.location.count(),
-        prisma.supportTicket.count(),
-        prisma.supportTicket.count({ where: { status: 'OPEN' } }),
+        prisma.ticket.count(),
+        prisma.ticket.count({ where: { status: 'OPEN' } }),
     ]);
 
     return {

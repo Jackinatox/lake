@@ -56,7 +56,10 @@ export type ServerFilterState = {
     type?: GameServerType;
     locationId?: string;
     gameId?: string;
-    status?: GameServerStatus | 'ANY';
+    /** The `status` param as written to the URL (canonical comma-separated list). */
+    status?: string;
+    /** The same, parsed; empty = no status filter (everything except deleted). */
+    statuses: GameServerStatus[];
     attention?: AttentionKey;
     renewal?: RenewalKey;
     /** Timespan filter on `createdAt`; `'ALL'` applies nothing. */
@@ -65,6 +68,14 @@ export type ServerFilterState = {
     suspension?: SuspensionFilter;
 };
 
-export type SortKey = 'created' | 'expires' | 'name' | 'price' | 'ram' | 'cpu';
+export type SortKey = 'created' | 'expires' | 'name' | 'ram' | 'cpu';
+
+/** Money a server has brought in, from its orders. Cents. */
+export type ServerPayments = {
+    /** Paid orders: creation, extensions, upgrades. */
+    count: number;
+    paidCents: number;
+    refundedCents: number;
+};
 
 export type SortState = { sort: SortKey; dir: 'asc' | 'desc' };

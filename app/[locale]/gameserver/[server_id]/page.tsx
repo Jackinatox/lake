@@ -13,6 +13,8 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { GameConfig } from '@/models/config';
 import { gameConfigSchema } from '@/lib/validation/order';
+import { DEFAULT_FILE_UPLOAD_MAX_SIZE_MB, FILE_UPLOAD_MAX_SIZE_MB } from '@/app/GlobalConstants';
+import { getKeyValueNumber } from '@/lib/keyValue';
 
 export async function generateMetadata({
     params,
@@ -82,7 +84,7 @@ async function serverCrap({ params }: { params: Promise<{ locale: string; server
     try {
         const pt = createPtClient();
 
-        const [gameDataFeatures, adminServer] = await Promise.all([
+        const [gameDataFeatures, adminServer, configuredMaxUploadSizeMB] = await Promise.all([
             prisma.gameDataFeature.findMany({
                 where: {
                     gameDataId: isServerValid.gameDataId,
@@ -92,7 +94,13 @@ async function serverCrap({ params }: { params: Promise<{ locale: string; server
                 },
             }),
             pt.getServer(isServerValid.ptAdminId.toString()),
+            getKeyValueNumber(FILE_UPLOAD_MAX_SIZE_MB),
         ]);
+
+        const maxUploadFileSizeMB =
+            Number.isFinite(configuredMaxUploadSizeMB) && configuredMaxUploadSizeMB > 0
+                ? configuredMaxUploadSizeMB
+                : DEFAULT_FILE_UPLOAD_MAX_SIZE_MB;
 
         const eegg = await pt.getEgg(
             isServerValid.gameData.nestId.toString(),
@@ -119,11 +127,13 @@ async function serverCrap({ params }: { params: Promise<{ locale: string; server
         return (
             <div className="">
                 <ServerLoader
+                    key={ptServerId}
                     ptServerId={ptServerId}
                     ptApiKey={ptApiKey}
                     baseUrl={baseUrl}
                     initialServer={initialServer}
                     features={features}
+                    maxUploadFileSizeMB={maxUploadFileSizeMB}
                     modpackFeedback={
                         modpack
                             ? {

@@ -6,6 +6,7 @@ import {
     CheckCircle,
     Copy,
     Loader2,
+    Mail,
     MoreHorizontal,
     Server,
     ShieldOff,
@@ -204,6 +205,12 @@ const UsersTable: React.FC<UsersTableProps> = ({ users, onRefresh }) => {
                                             >
                                                 <Copy className="mr-2 h-4 w-4" />
                                                 Copy User ID
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem asChild>
+                                                <Link href={`/admin/emails?userId=${user.id}`}>
+                                                    <Mail className="mr-2 h-4 w-4" />
+                                                    Email History
+                                                </Link>
                                             </DropdownMenuItem>
                                             {!user.emailVerified && (
                                                 <DropdownMenuItem

@@ -161,6 +161,8 @@ export default function PricingClient({
             cpu: String(cpuValue),
             ram: String(ramValue),
             days: String(days),
+            // Lets the game step's back button return here instead of the hardware step
+            from: 'pricing',
         });
         if (tier) params.set('tier', String(tier.id));
         router.push(`/order/configure/games?${params.toString()}`);

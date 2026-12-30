@@ -5,6 +5,13 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { admin, captcha, lastLoginMethod, twoFactor, username } from 'better-auth/plugins';
 import generateUniqueUserName from './lib/auth/generateUniqueUserName';
 import {
+    OAUTH_ACCOUNT_LINKING_CONFIG,
+    type OAuthPolicyDeps,
+    assertOAuthAccountCreateAllowed,
+    assertOAuthSessionCreateAllowed,
+    validateOAuthUserInfo,
+} from './lib/auth/oauthPolicy';
+import {
     sendConfirmEmail,
     sendPasswordResetSuccessEmail,
     sendResetPasswordEmail,
@@ -33,6 +40,32 @@ function extractUserAgent(request?: Request | null): string | undefined {
 
 function generateRandomPassword(length: number = 32): string {
     return randomBytes(length).toString('base64url').slice(0, length);
+}
+
+async function isUserTwoFactorEnabled(userId: string): Promise<boolean> {
+    const user = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { twoFactorEnabled: true },
+    });
+    return Boolean(user?.twoFactorEnabled);
+}
+
+function buildOAuthPolicyDeps(
+    context?: { path?: string; request?: Request | null } | null,
+): OAuthPolicyDeps {
+    const req = context?.request as Request | undefined;
+    return {
+        isTwoFactorEnabled: isUserTwoFactorEnabled,
+        onReject: async (details) => {
+            await logger.warn(`OAuth request rejected (${details.reason})`, 'AUTHENTICATION', {
+                userId: details.userId,
+                ipAddress: extractIp(req),
+                userAgent: extractUserAgent(req),
+                path: context?.path,
+                details,
+            });
+        },
+    };
 }
 
 export const auth = betterAuth({
@@ -66,12 +99,17 @@ export const auth = betterAuth({
         provider: 'postgresql',
     }),
     account: {
-        accountLinking: {
-            enabled: true,
-            trustedProviders: ['discord', 'google'],
-        },
+        accountLinking: OAUTH_ACCOUNT_LINKING_CONFIG,
+    },
+    onAPIError: {
+        errorURL: '/login',
     },
     advanced: {
+        // Browsers share cookies across ports on localhost.
+        ...(isDevServer &&
+            process.env.LAKE_DEV_PORT && {
+                cookiePrefix: `lake-${process.env.LAKE_DEV_PORT}`,
+            }),
         database: { joins: true },
     },
     // BETTER_AUTH_URL (always trusted) is the public host. Under `next dev` also trust the page's
@@ -109,7 +147,13 @@ export const auth = betterAuth({
                 input: false,
             },
         },
+        validateUserInfo: async (data, context) => {
+            return validateOAuthUserInfo(data, buildOAuthPolicyDeps(context));
+        },
     },
+    // No `requireEmailVerification` here: `validateUserInfo` above already refuses unverified
+    // provider emails. The option checks the *local* user instead and would lock out users with a
+    // linked provider whose local email was never verified.
     socialProviders: {
         discord: {
             clientId: process.env.DISCORD_CLIENT_ID!,
@@ -358,8 +402,22 @@ export const auth = betterAuth({
                 },
             },
         },
+        account: {
+            create: {
+                before: async (account, context) => {
+                    await assertOAuthAccountCreateAllowed(account, buildOAuthPolicyDeps(context));
+                },
+            },
+        },
         session: {
             create: {
+                before: async (session, context) => {
+                    await assertOAuthSessionCreateAllowed(
+                        session,
+                        context,
+                        buildOAuthPolicyDeps(context),
+                    );
+                },
                 after: async (session, context) => {
                     const req = context?.request as Request | undefined;
                     const ip = extractIp(req);

@@ -1,6 +1,11 @@
 import { logger } from '@/lib/logger';
+import { sendServerUpgradeNotification } from '@/lib/Notifications/telegram';
 import { provisionServerWithWorker } from '@/lib/Pterodactyl/createServers/provisionServer';
-import upgradeGameServer from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
+import { powerAfterUpgrade } from '@/lib/Pterodactyl/serverPower';
+import type { UpgradePreviousState } from '@/lib/Pterodactyl/upgradeServer/upgradeServer';
+import { applyUpgradeOrderWithRetry } from '@/lib/upgrade/applyUpgradeOrder';
+import { findSupersedingChange, lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
+import { isSuperseded, supersededErrorText } from '@/lib/upgrade/serverState';
 import { stripe } from '@/lib/stripe';
 import prisma from '@/lib/prisma';
 
@@ -20,7 +25,11 @@ async function provisionWithRetry(
                 logger.warn(
                     `Worker unreachable, retrying in ${RETRY_DELAY_MS / 1000}s (attempt ${attempt + 1}/${PROVISION_RETRIES + 1})`,
                     'PAYMENT',
-                    { userId: order.userId, gameServerId: order.gameServerId ?? undefined, details: { orderId: order.id, error } },
+                    {
+                        userId: order.userId,
+                        gameServerId: order.gameServerId ?? undefined,
+                        details: { orderId: order.id, error },
+                    },
                 );
                 await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
             } else {
@@ -29,6 +38,57 @@ async function provisionWithRetry(
         }
     }
     throw new Error('unreachable');
+}
+
+async function notifyServerUpgrade(orderId: string, previous: UpgradePreviousState) {
+    try {
+        const order = await prisma.gameServerOrder.findUnique({
+            where: { id: orderId },
+            include: {
+                user: { select: { email: true } },
+                creationGameData: { select: { name: true } },
+                creationLocation: { select: { name: true } },
+                gameServer: { select: { name: true, ptServerId: true } },
+            },
+        });
+        if (!order) return;
+
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+        const serverUrl =
+            appUrl && order.gameServerId
+                ? `${appUrl}/admin/gameservers?serverId=${order.gameServerId}`
+                : undefined;
+
+        await sendServerUpgradeNotification({
+            userEmail: order.user.email,
+            gameName: order.creationGameData.name,
+            locationName: order.creationLocation.name,
+            serverLabel: order.gameServer?.name || order.gameServer?.ptServerId,
+            priceCents: order.price,
+            previous: {
+                cpuPercent: previous.cpuPercent,
+                ramMB: previous.ramMB,
+                diskMB: previous.diskMB,
+                backupCount: previous.backupCount,
+                allocations: previous.allocations,
+                expiresAt: previous.expires,
+            },
+            next: {
+                cpuPercent: order.cpuPercent,
+                ramMB: order.ramMB,
+                diskMB: order.diskMB,
+                backupCount: order.backupCount,
+                allocations: order.allocations,
+                expiresAt: order.expiresAt,
+            },
+            orderId: order.id,
+            serverUrl,
+        });
+    } catch (error) {
+        logger.error('Failed to send server upgrade Telegram notification', 'TELEGRAM', {
+            details: { orderId, error: error instanceof Error ? error.message : String(error) },
+        });
+    }
 }
 
 /**
@@ -46,19 +106,6 @@ export async function recordCheckoutSession(
 ): Promise<string | null> {
     const serverOrderId = checkoutSession.metadata?.orderId || '';
 
-    const orderUnprocessed = await prisma.gameServerOrder.findUniqueOrThrow({
-        where: { id: serverOrderId },
-    });
-
-    if (orderUnprocessed.status === 'PAID') {
-        logger.warn('Order already processed, skipping', 'PAYMENT', {
-            userId: orderUnprocessed.userId,
-            gameServerId: orderUnprocessed.gameServerId ?? undefined,
-            details: { serverOrderId },
-        });
-        return null;
-    }
-
     const paymentIntentId =
         typeof checkoutSession.payment_intent === 'string'
             ? checkoutSession.payment_intent
@@ -69,16 +116,63 @@ export async function recordCheckoutSession(
             ? checkoutSession.invoice
             : (checkoutSession.invoice?.id ?? null);
 
-    await prisma.gameServerOrder.update({
-        where: { id: serverOrderId },
-        data: {
-            stripeSessionId: checkoutSession.id,
-            stripePaymentIntent: paymentIntentId,
-            stripeInvoiceId,
-            status: 'PAID',
-            paidAt: new Date(),
-        },
+    const claim = await prisma.$transaction(async (tx) => {
+        const order = await tx.gameServerOrder.findUniqueOrThrow({
+            where: { id: serverOrderId },
+            select: { id: true, type: true, userId: true, gameServerId: true },
+        });
+
+        // Same lock as free changes, checkouts and refunds: each of them either sees this order as
+        // paid, or is already visible here. Creation orders have no server yet.
+        let supersededBy: string | null = null;
+        if (order.type === 'UPGRADE' && order.gameServerId) {
+            await lockServerChanges(tx, order.gameServerId);
+            supersededBy = await findSupersedingChange(
+                { ...order, gameServerId: order.gameServerId },
+                checkoutSession.metadata?.basedOn,
+                tx,
+            );
+        }
+
+        // The status condition makes it atomic: Stripe delivers events more than once, also at
+        // the same time, and a late duplicate must not turn a refunded order back into PAID.
+        const { count } = await tx.gameServerOrder.updateMany({
+            where: {
+                id: order.id,
+                status: { in: ['PENDING', 'EXPIRED', 'PAYMENT_FAILED'] },
+            },
+            data: {
+                stripeSessionId: checkoutSession.id,
+                stripePaymentIntent: paymentIntentId,
+                stripeInvoiceId,
+                status: 'PAID',
+                paidAt: new Date(),
+                ...(supersededBy && {
+                    provisioningStatus: 'FAILED' as const,
+                    errorText: supersededErrorText(supersededBy),
+                }),
+            },
+        });
+        return { order, claimed: count === 1, supersededBy };
     });
+
+    const context = {
+        userId: claim.order.userId,
+        gameServerId: claim.order.gameServerId ?? undefined,
+    };
+    if (!claim.claimed) {
+        logger.warn('Order already processed, skipping', 'PAYMENT', {
+            ...context,
+            details: { serverOrderId },
+        });
+        return null;
+    }
+    if (claim.supersededBy) {
+        logger.fatal('Paid upgrade not applied, it has to be refunded', 'PAYMENT', {
+            ...context,
+            details: { serverOrderId, reason: claim.supersededBy },
+        });
+    }
 
     return serverOrderId;
 }
@@ -134,13 +228,22 @@ export async function provisionCheckoutSession(
                     });
                     break;
                 }
-                case 'UPGRADE':
-                    await upgradeGameServer(order);
+                case 'UPGRADE': {
+                    // Marked by `recordCheckoutSession`, which also logged it: the server is no
+                    // longer the one this was priced for. An admin has to refund it.
+                    if (isSuperseded(order)) break;
+                    // Retries itself; a final failure lands in the catch below and shows up
+                    // as "Upgrade failed" in the admin gameserver panel (manual retry there).
+                    const previous = await applyUpgradeOrderWithRetry(order);
                     await prisma.gameServerOrder.update({
                         where: { id: order.id },
                         data: { provisioningStatus: 'SUBMITTED' },
                     });
+                    await notifyServerUpgrade(order.id, previous);
+                    // Last: it can wait over a minute for a stopping server.
+                    await powerAfterUpgrade(order, previous);
                     break;
+                }
                 case 'TO_PAYED':
                     throw new Error('Feature not implemented yet.');
                 default:
@@ -151,7 +254,10 @@ export async function provisionCheckoutSession(
                     });
             }
         } catch (provisionError) {
-            logger.error('Provisioning failed after all retries', 'PAYMENT', {
+            // A paid upgrade that could not be applied leaves the customer without what they
+            // paid for (an expired server stays suspended): fatal, someone has to look.
+            const level = order.type === 'UPGRADE' ? 'fatal' : 'error';
+            logger[level]('Provisioning failed after all retries', 'PAYMENT', {
                 userId: order.userId,
                 gameServerId: order.gameServerId ?? undefined,
                 details: { error: provisionError, serverOrderId, orderType: order.type },
@@ -171,7 +277,8 @@ export async function provisionCheckoutSession(
             details: { error, serverOrderId },
         });
         await prisma.gameServerOrder.updateMany({
-            where: { id: serverOrderId },
+            // Keeps an earlier reason, above all the superseded mark that forbids a retry
+            where: { id: serverOrderId, errorText: null },
             data: {
                 errorText: `Error processing order: ${error instanceof Error ? error.message : 'Unknown error'}`,
             },

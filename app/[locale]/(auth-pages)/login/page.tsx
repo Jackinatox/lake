@@ -2,7 +2,17 @@ import { LoginForm } from '@/components/auth/login-form';
 import { HeroBackground } from '@/components/landing/HeroBackground';
 import { ThemeImage } from '@/components/ui/theme-image';
 
-export default function LoginPage() {
+export default async function LoginPage({
+    searchParams,
+}: {
+    searchParams: Promise<{ [key: string]: string | undefined }>;
+}) {
+    const params = await searchParams;
+    const error =
+        typeof params.error === 'string' && params.error.trim().length <= 200
+            ? params.error.trim()
+            : undefined;
+
     return (
         // Full width (cancels the root layout's padding, at the bottom also its 2.5rem gap before
         // the footer). 14rem = navbar (4rem) + the top of the footer (10rem), which stays visible
@@ -23,7 +33,7 @@ export default function LoginPage() {
                         className="h-15 w-auto"
                     />
                 </div>
-                <LoginForm />
+                <LoginForm initialError={error} />
             </div>
             <div className="grow-3" />
         </section>

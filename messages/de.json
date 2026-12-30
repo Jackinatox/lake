@@ -71,7 +71,7 @@
     "deletionWarning": "Wenn die Sperre nicht aufgehoben wird, werden dieser Server und alle darauf gespeicherten Daten am {date} endgültig gelöscht.",
     "processing": "Die Sperre ist abgelaufen. Dein Server wird gerade freigeschaltet — das kann ein paar Minuten dauern.",
     "processingDeletion": "Die Sperre ist abgelaufen. Dieser Server und alle darauf gespeicherten Daten werden gerade gelöscht.",
-    "appealHint": "Wenn du der Meinung bist, dass die Sperre zu Unrecht erfolgt ist, erstelle bitte ein Support-Ticket und erkläre uns, warum wir deinen Server wieder freischalten sollten.",
+    "appealHint": "Wenn Du der Meinung bist, dass die Sperre zu Unrecht erfolgt ist, erstelle bitte ein Support-Ticket und erkläre uns, warum wir Deinen Server wieder freischalten sollten.",
     "contactSupport": "Support kontaktieren",
     "home": "Zur Startseite",
     "ticketSubject": "Sperrung meines Servers \"{serverName}\""
@@ -92,7 +92,7 @@
     "heroBadge": "Einfaches Game-Hosting",
     "header1": "Gameserver-Hosting",
     "header2": "leicht gemacht",
-    "heroSubtitle": "Starte deinen Gameserver in Sekunden — zuverlässige Hardware und ein übersichtliches Control Panel.",
+    "heroSubtitle": "Starte Deinen Gameserver in Sekunden — zuverlässige Hardware und ein übersichtliches Control Panel.",
     "highlightUptime": "99% Verfügbarkeit",
     "highlightSetup": "Server in unter 60 Sekunden bereit",
     "statUptime": "99,0%",
@@ -125,7 +125,7 @@
     "fileManagerFeature2": "Hochladen & herunterladen",
     "fileManagerFeature3": "Erweiterte Aktionen per FTP",
     "backupTitle": "Zuverlässige Backups",
-    "backupDesc": "Erstelle Backups deines kompletten Gameservers und stelle sie jederzeit wieder her.",
+    "backupDesc": "Erstelle Backups Deines kompletten Gameservers und stelle sie jederzeit wieder her.",
     "backupImageAlt": "Screenshot der Backup-Verwaltung",
     "backupFeature1": "Automatische geplante Backups (bald verfügbar)",
     "backupFeature2": "Ein-Klick-Wiederherstellung",
@@ -162,7 +162,7 @@
     },
     "creationDisabled": {
       "title": "Die Erstellung kostenloser Server pausiert derzeit",
-      "description": "Aktuell vergeben wir keine neuen kostenlosen Server — meistens, weil unsere Free-Tier Kapazität ausgelastet ist oder wir Wartungsarbeiten durchführen. Bestehende kostenlose Server laufen ganz normal weiter. Schau später nochmal vorbei oder wähle einen kostenpflichtigen Tarif, wenn du sofort einen Server brauchst."
+      "description": "Aktuell vergeben wir keine neuen kostenlosen Server — meistens, weil unsere Free-Tier Kapazität ausgelastet ist oder wir Wartungsarbeiten durchführen. Bestehende kostenlose Server laufen ganz normal weiter. Schau später nochmal vorbei oder wähle einen kostenpflichtigen Tarif, wenn Du sofort einen Server brauchst."
     },
     "termsNotice": {
       "create": "Mit der Erstellung des kostenlosen Gameservers akzeptiere ich die <terms>Nutzungsbedingungen für kostenlose Gameserver</terms> und die <tos>AGB</tos>.",
@@ -182,53 +182,6 @@
   "info-buttons": {
     "cpu": "Erklärung der CPU",
     "ram": "Erklärung des RAM"
-  },
-  "getHelp": {
-    "title1": "Wir haben noch kein FAQ, aber Du kannst",
-    "title2": "uns kontaktieren",
-    "title3": "für Hilfe",
-    "contactUsTitle": "Schreibe Uns",
-    "contactIntro": "Wähle die passende Kategorie, damit wir Dein Anliegen direkt richtig zuordnen können.",
-    "writeDirectly": "Schreib uns direkt",
-    "answerToEmail": "Wir werden Dir trotzdem per E-Mail antworten, ist einfach :)",
-    "yourProblem": "Dein Problem",
-    "submit": "Senden",
-    "submitting": "Senden...",
-    "describeProblemPlaceholder": "Beschreibe Dein Problem...",
-    "yourProblemTitle": "Dein Problem",
-    "writeEmail": "Schreib uns eine Email",
-    "writeEmailTo": "Schreibe eine Email an",
-    "weWillAnswer": "und wir werden so schnell wie möglich antworten",
-    "ticketCreated": "Support-Ticket #{id} erstellt",
-    "ticketCreatedDescription": "Danke! Wir melden uns per E-Mail so schnell wie möglich.",
-    "ticketCreationFailed": "Support-Ticket konnte nicht erstellt werden",
-    "ticketCreationFailedDescription": "Bitte versuche es erneut oder schreibe uns direkt eine E-Mail.",
-    "loginRequiredTitle": "<strong>Melde Dich an</strong>, um den Support zu kontaktieren.",
-    "loginRequiredDescription": "Bitte logge Dich ein, damit wir Dein Ticket Deinem Konto zuordnen und per E-Mail antworten können.",
-    "messageRequired": "Schreibe kurz, wobei wir helfen sollen.",
-    "messageTooLong": "Deine Nachricht ist etwas lang. Kürze sie bitte und versuche es erneut.",
-    "messageLabel": "Erzähl uns die Details",
-    "messageHelper": "Wir antworten normalerweise innerhalb von 24 Stunden.",
-    "messageLength": "{current}/{max} Zeichen",
-    "categoryLabel": "Kategorie",
-    "categoryPlaceholder": "Kategorie auswählen",
-    "categoryHelper": "So landet Dein Ticket direkt beim richtigen Team.",
-    "subjectLabel": "Betreff",
-    "subjectPlaceholder": "Kurze Zusammenfassung (optional)",
-    "categories": {
-      "general": "Allgemeine Frage",
-      "technical": "Technisches Problem",
-      "billing": "Abrechnung & Zahlung",
-      "account": "Account & Zugang",
-      "suspension": "Server-Sperrung"
-    },
-    "copyEmail": "E-Mail kopieren",
-    "copyEmailSuccess": "E-Mail-Adresse kopiert",
-    "copyEmailError": "E-Mail konnte nicht kopiert werden",
-    "openMail": "E-Mail-App öffnen",
-    "legacyTitle": "Dieses Kontaktformular wird eingestellt",
-    "legacyText": "Wir haben ein neues Ticketsystem: Du schreibst direkt mit unserem Team, kannst jede Anfrage verfolgen und bekommst eine E-Mail, sobald wir antworten. Bitte nutze es für neue Anfragen.",
-    "legacyLink": "Zum neuen Support"
   },
   "notAdmin": "Du bist kein Admin.",
   "notAdminDescription": "Du hast keine Admin-Rechte, um diese Seite zu sehen.",
@@ -295,23 +248,23 @@
       "back": "Zurück zum Server"
     },
     "info": {
-      "title": "Upgrade Informationen",
-      "description": "Hier kannst Du Deinen Server nur verlängern oder upgraden. Downgrades sind noch nicht möglich."
+      "title": "Server ändern oder verlängern",
+      "description": "Upgrade, Downgrade oder Verlängerung Deines Servers."
     },
     "config": {
-      "title": "Performance-Konfiguration",
-      "description": "Passe die Hardware Deines Servers an.",
-      "performance-tier": "Performance-Stufe",
+      "title": "Konfiguration",
+      "performanceGroup": "Performance-Gruppe",
+      "performanceGroupFixed": "Die Performance-Gruppe zu wechseln ist noch nicht möglich.",
       "resource-tier": "Resource-Tier",
       "extend-title": "Server verlängern",
       "duration": {
-        "none": "Keine",
-        "week": "1 Woche",
-        "month": "1 Monat",
-        "three-months": "3 Monate",
-        "discount-10": "-10%"
+        "d0": "Nicht verlängern",
+        "d7": "1 Woche",
+        "d30": "1 Monat",
+        "d90": "3 Monate (−10 %)",
+        "d180": "6 Monate (−15 %)"
       },
-      "little-info": "Info",
+      "currently": "aktuell {value}",
       "cpu": {
         "price-suffix": "€/vCore/Mon."
       },
@@ -320,24 +273,83 @@
         "price-suffix": "€/GiB/Mon."
       }
     },
+    "usage": {
+      "current": "Dein Server belegt aktuell {disk} GiB Speicher, {backups, plural, one {# Backup} other {# Backups}} und {ports, plural, one {# Port} other {# Ports}}.",
+      "blockDisk": "{used} GiB belegt",
+      "blockBackups": "{count, plural, one {# Backup vorhanden} other {# Backups vorhanden}}",
+      "blockPorts": "{count, plural, one {# Port zugewiesen} other {# Ports zugewiesen}}",
+      "smallerTierHint": "Einige kleinere Tiers sind nicht verfügbar, weil Dein Server mehr belegt, als sie bieten. Lösche Dateien oder Backups (oder entferne Ports), um zu wechseln. Nach dem Löschen kann es ein paar Minuten dauern, bis der neue Speicherverbrauch hier ankommt – lade die Seite dann neu.",
+      "unknownHint": "Ein Downgrade ist für diesen Server nicht verfügbar."
+    },
     "pricing": {
       "title": "Preisübersicht",
-      "description": "Zusammenfassung Deiner Konfiguration.",
-      "headers": {
-        "vcpu": "vCPU",
-        "ram": "RAM",
-        "tier": "Tier"
-      },
-      "rows": {
-        "upgrade-for-days": "Upgrade für {days} Tage",
-        "extend-for-days": "Verlängerung für {days} Tage"
-      },
-      "discount-with-amount": "(-<amount></amount> Rabatt)"
+      "adjustUp": "Upgrade für die restlichen {days} Tage",
+      "extend": "Verlängerung um {days} Tage (neue Konfiguration)",
+      "extendOnly": "Verlängerung um {days} Tage",
+      "discount": "inkl. {percent} % Rabatt (−<amount></amount>)",
+      "surcharge": "inkl. {percent} % Kurzzeitaufschlag (+<amount></amount>)",
+      "noRefund": "Upgrades werden für die Restlaufzeit Deines Servers berechnet, die Verlängerung zum vollen Preis.",
+      "restartWarning": "Dein Server wird nach dem Upgrade automatisch neu gestartet und ist dadurch kurz offline. Spieler auf dem Server werden getrennt."
+    },
+    "status": {
+      "noChange": "Ändere Deine Konfiguration oder wähle eine Verlängerung.",
+      "extensionRequired": "Dein Server ist abgelaufen. Wähle eine Verlängerung, um ihn zu ändern.",
+      "belowMinimum": "Der Mindestbetrag ist <amount></amount>. Wähle eine Verlängerung oder eine größere Änderung.",
+      "useDowngrade": "Diese Konfiguration ist günstiger als Deine aktuelle. Günstigere Änderungen sind kostenlos und laufen über „Downgrade & Umverteilen“.",
+      "useDowngradeAction": "Zu Downgrade & Umverteilen wechseln"
     },
     "footer": {
       "total": "Gesamt",
-      "min-price-hint": "Mindestpreis <amount></amount>",
       "continue": "Weiter zur Zahlung"
+    },
+    "mode": {
+      "upgrade": "Upgrade & Verlängerung",
+      "downgrade": "Downgrade & Umverteilen"
+    },
+    "runtimeChange": {
+      "title": "Änderungsübersicht",
+      "dailyPrice": "Preis pro Tag",
+      "runsUntil": "Server läuft bis",
+      "delta": "Laufzeit",
+      "deltaPlus": "+{days, plural, one {# Tag} other {# Tage}}",
+      "deltaMinus": "−{days, plural, one {# Tag} other {# Tage}}",
+      "deltaNone": "unverändert",
+      "button": "Änderung übernehmen",
+      "status": {
+        "noChange": "Ändere CPU, RAM oder das Resource-Tier.",
+        "expired": "Dein Server ist abgelaufen. Verlängere ihn unter „Upgrade & Verlängerung“.",
+        "tooLittleTime": "Deine Restlaufzeit reicht für diese Konfiguration nicht (mindestens ein Tag muss bleiben). Wähle eine kleinere Konfiguration oder nutze „Upgrade & Verlängerung“."
+      },
+      "confirm": {
+        "title": "Änderung übernehmen?",
+        "spec": "Neue Konfiguration: {cpu}, {ram} RAM, {tier}.",
+        "expiry": "Dein Server läuft dann bis {date} statt bis {old}.",
+        "accept": "Ich akzeptiere, dass mein Server bis {date} läuft und durch das Abrunden auf volle Tage Laufzeit verloren geht.",
+        "cancel": "Abbrechen",
+        "action": "Änderung übernehmen",
+        "running": "Wird übernommen…",
+        "restart": "Falls Dein Server online ist, wird er sofort neu gestartet. Verbundene Spieler werden getrennt.",
+          "withdrawal": "Möchtest Du danach eine frühere Bestellung dieses Servers widerrufen, geht das nur über unseren Support. Dein Widerrufsrecht bleibt bestehen."
+      },
+      "success": {
+        "title": "Server geändert",
+        "description": "Dein Server läuft jetzt bis {date}.",
+        "descriptionRestarted": "Dein Server läuft jetzt bis {date}. Falls er online war, startet er mit den neuen Limits neu."
+      },
+      "error": {
+        "title": "Änderung fehlgeschlagen",
+        "pending": "Deine vorherige Änderung wird gerade noch angewendet. Bitte versuche es in einer Minute erneut.",
+        "previousFailed": "Deine vorherige Änderung konnte noch nicht angewendet werden. Wir wurden benachrichtigt und kümmern uns darum; melde Dich beim Support, wenn es eilt.",
+        "refundPending": "Für diesen Server läuft gerade ein Widerruf oder eine Erstattung. Bis das abgeschlossen ist, kann er nicht geändert werden.",
+        "quoteChanged": "Dein Server oder seine Restlaufzeit hat sich seit dem Laden der Seite geändert. Bitte prüfe die neuen Werte und bestätige erneut.",
+        "tierBlocked": "Das gewählte Tier passt nicht mehr zur Belegung Deines Servers. Lösche Dateien oder Backups und versuche es erneut.",
+        "applyFailed": "Die Änderung konnte nicht angewendet werden. Wir wurden benachrichtigt und kümmern uns darum.",
+        "notAllowed": "Diese Änderung ist gerade nicht möglich. Lade die Seite neu und versuche es erneut."
+      },
+      "intro": "Du verteilst nur den Wert Deiner Restlaufzeit um: Günstiger verlängert Deinen Server, teurer verkürzt ihn.",
+      "roundedNote": "auf volle Tage abgerundet{hours, plural, =0 {} one { · # Stunde verfällt} other { · # Stunden verfallen}}",
+      "restartWarning": "Falls Dein Server online ist, wird er sofort neu gestartet, damit die neuen Limits gelten. Verbundene Spieler werden getrennt.",
+      "totalNote": "Keine Zahlung, keine Erstattung"
     }
   },
   "buyGameServer": {
@@ -428,7 +440,35 @@
         "range": "Muss zwischen {min} und {max} liegen"
       },
       "minecraft": {
+        "serverSoftwareTab": "Server-Software",
         "modpackTab": "Modpack (Beta)",
+        "flavor": {
+          "label": "Server-Software (Flavor)",
+          "description": "Wähle Deine Server-Software (Paper, Vanilla, Fabric usw.)",
+          "placeholder": "Flavor auswählen",
+          "current": "(aktuell)"
+        },
+        "flavors": {
+          "vanilla": "Originales Minecraft ohne Mods oder Plugins",
+          "paper": "Empfohlen für Plugins & beste Performance",
+          "purpur": "Paper-basiert mit zusätzlichen Konfigurationsoptionen & Plugins",
+          "spigot": "Klassischer Plugin-Server",
+          "bukkit": "Klassischer Plugin-Server (Basis von Spigot)",
+          "fabric": "Ideal für leichte, moderne Mods & Performance-Mods",
+          "forge": "Ideal für klassische & große Modpacks",
+          "neoforge": "Moderner Nachfolger von Forge für aktuelle Modpacks",
+          "quilt": "Fabric-kompatible Alternative für leichte Mods",
+          "sponge": "Spezielle Plattform für Sponge-Plugins & Mods",
+          "bungeecord": "Proxy zum Verbinden mehrerer Minecraft-Server",
+          "velocity": "Moderner, schneller Proxy für Server-Netzwerke",
+          "waterfall": "Paper-basierter Proxy (Nachfolger von BungeeCord)",
+          "folia": "Experimenteller Paper-Fork mit Multithreading für sehr große Server"
+        },
+        "version": {
+          "label": "Spielversion",
+          "description": "Wähle die gewünschte Minecraft-Version",
+          "placeholder": "Version auswählen"
+        },
         "modpackBeta": {
           "title": "Modpack-Unterstützung befindet sich in der Beta-Phase",
           "description": "Die Installation eines Modpacks ist noch ein experimentelles Feature. Manche Modpacks lassen sich möglicherweise nicht korrekt installieren oder verhalten sich unerwartet. Bitte melde uns auftretende Probleme."
@@ -544,11 +584,17 @@
       },
       "errors": {
         "loginFailed": "Anmeldung fehlgeschlagen",
-        "unexpected": "Unerwarteter Fehler"
+        "unexpected": "Unerwarteter Fehler",
+        "twoFactorOAuthNotSupported": "Für dieses Konto ist die Zwei-Faktor-Authentifizierung aktiviert, daher ist die Anmeldung über Discord oder Google deaktiviert. Bitte melde Dich stattdessen mit E-Mail und Passwort an (oder nutze \"Passwort vergessen?\", falls Du noch keines festgelegt hast).",
+        "oauthEmailNotVerified": "Deine E-Mail-Adresse muss bei Discord oder Google bestätigt sein, bevor Du Dich anmelden kannst.",
+        "oauthAccountNotLinked": "Dieses Social-Konto konnte nicht mit einem bestehenden Konto verknüpft werden. Stelle sicher, dass Deine E-Mail-Adresse bei beiden Konten bestätigt ist, oder melde Dich mit Deiner bisherigen Methode an.",
+        "oauthEmailNotFound": "Dein OAuth-Anbieter hat keine E-Mail-Adresse übermittelt. Bitte stelle sicher, dass Dein Konto eine bestätigte E-Mail-Adresse hat, und versuche es erneut.",
+        "oauthCancelled": "Die Anmeldung über Deinen Social-Anbieter wurde abgebrochen.",
+        "oauthFailed": "Die Social-Anmeldung ist fehlgeschlagen. Bitte versuche es erneut oder melde Dich mit E-Mail und Passwort an."
       },
       "twoFactor": {
         "title": "Zwei-Faktor-Authentifizierung",
-        "subtitle": "Gib den 6-stelligen Code aus deiner Authenticator-App ein.",
+        "subtitle": "Gib den 6-stelligen Code aus Deiner Authenticator-App ein.",
         "codePlaceholder": "000000",
         "codeLabel": "Bestätigungscode",
         "verify": "Bestätigen",
@@ -583,7 +629,10 @@
         "resetting": "Setze zurück..."
       },
       "success": {
-        "reset": "Dein Passwort wurde aktualisiert. Du kannst Dich jetzt anmelden."
+        "title": "Passwort aktualisiert",
+        "reset": "Dein Passwort wurde aktualisiert. Du kannst Dich jetzt anmelden.",
+        "redirecting": "Du wirst zur Anmeldung weitergeleitet...",
+        "goToLogin": "Zur Anmeldung"
       },
       "errors": {
         "tokenMissing": "Der Reset-Token fehlt. Bitte verwende den Link aus Deiner E-Mail.",
@@ -623,7 +672,7 @@
       "name": "Vollständiger Name",
       "namePlaceholder": "Dein Name",
       "username": "Benutzername",
-      "usernamePlaceholder": "dein Benutzername",
+      "usernamePlaceholder": "Dein Benutzername",
       "email": "E-Mail",
       "emailPlaceholder": "mail@beispiel.de",
       "password": "Passwort",
@@ -660,7 +709,7 @@
       "oauthNotAvailable": {
         "title": "Passwortänderung nicht verfügbar",
         "subtitle": "Du bist mit einem OAuth-Anbieter angemeldet.",
-        "description": "Da Du soziales Login verwendest, wird Dein Passwort von Deinem OAuth-Anbieter verwaltet. Bitte verwalte Dein Passwort über Deine Google- oder Discord-Kontoeinstellungen.",
+        "description": "Auf dieser Seite hast Du kein Passwort, da Deine Anmeldung über einen externen Anbieter erfolgt.",
         "backButton": "Zurück zum Profil"
       }
     }
@@ -669,7 +718,7 @@
     "orderType": {
       "NEW": "Neuer Server",
       "UPGRADE": "Upgrade",
-      "DOWNGRADE": "Downgrade",
+      "DOWNGRADE": "Kostenlose Änderung",
       "RENEW": "Verlängerung",
       "FREE_SERVER": "Kostenloser Server",
       "TO_PAYED": "Von Gratis zu Bezahlt",
@@ -707,6 +756,16 @@
     "oauthPasswordChangeNotice2": "angemeldet bist, kannst Du Dein Passwort nicht ändern.",
     "oauthPasswordChangeTooltip": "Passwortänderungen sind nur möglich, wenn Du Dich mit E-Mail angemeldet hast.",
     "noReceipt": "Kein Beleg",
+    "serverState": {
+      "runsUntil": "Läuft bis {date}",
+      "expiredOn": "Abgelaufen am {date}",
+      "ram": "{gb} GB RAM",
+      "expired": "Abgelaufen",
+      "deleted": "Server gelöscht"
+    },
+    "receipt": "Beleg",
+    "manage": "Server Dashboard",
+    "extend": "Verlängern",
     "refund": {
       "requestRefund": "Rückerstattung anfordern",
       "dialogTitle": "Rückerstattung anfordern",
@@ -729,19 +788,23 @@
       "totalRefunded": "Gesamt erstattet",
       "withdrawn": "Widerrufen",
       "upgradeOrderExists": "Dieser Server wurde seit dem Kauf upgegradet.",
-      "upgradeOrderExistsDetail": "Eine automatische Rückerstattung ist nicht möglich, da es nachfolgende Upgrade-Bestellungen für diesen Server gibt. Eine Erstattung der Originalbestellung würde auch das bezahlte Upgrade betreffen. Bitte eröffne ein Support-Ticket, damit wir das individuell klären können.",
+      "upgradeOrderExistsDetail": "Ein automatischer Widerruf ist nicht möglich, da es nachfolgende Upgrade-Bestellungen für diesen Server gibt. Bitte eröffne ein Support-Ticket, damit wir das individuell klären können.",
       "openSupportTicket": "Support-Ticket eröffnen"
     },
     "withdrawal": {
       "requestWithdrawal": "Widerruf (§355 BGB)",
+      "ticketSubject": "Widerruf der Bestellung {order}",
+      "withdraw": "Widerrufen",
       "dialogTitle": "Widerruf (§355 BGB)",
       "eligible": "Du hast Anspruch auf einen anteiligen Widerruf. Dein Vertrag wird beendet und der Server wird pausiert.",
+      "eligibleRevert": "Du hast Anspruch auf einen anteiligen Widerruf. Das Upgrade wird rückgängig gemacht: Dein Server bekommt wieder die Hardware und das Ablaufdatum von vor dieser Bestellung.",
       "notEligible": "Du hast keinen Anspruch auf einen Widerruf.",
       "originalAmount": "Ursprünglicher Betrag",
       "usedDays": "Genutzte Zeit",
       "days": "Tage",
       "withdrawalAmount": "Widerrufsbetrag",
       "withdrawalNote": "Dies ist ein gesetzlicher Widerruf gemäß §355 BGB. Der Vertrag wird beendet und Dein Server wird pausiert. Die Erstattung wird innerhalb von 5-10 Werktagen auf Deine ursprüngliche Zahlungsmethode überwiesen.",
+      "withdrawalNoteRevert": "Dies ist ein gesetzlicher Widerruf gemäß §355 BGB nur für diese Bestellung. Dein Server läuft mit der vorherigen Hardware und dem vorherigen Ablaufdatum weiter; ist dieses Datum bereits vorbei, wird der Server pausiert. Die Erstattung wird innerhalb von 5-10 Werktagen auf Deine ursprüngliche Zahlungsmethode überwiesen.",
       "cancel": "Abbrechen",
       "confirm": "Widerruf bestätigen",
       "successTitle": "Widerruf eingeleitet",
@@ -749,9 +812,21 @@
       "errorTitle": "Widerrufsfehler",
       "errorCheckingEligibility": "Widerrufsberechtigung konnte nicht geprüft werden. Bitte versuche es erneut.",
       "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.",
-      "upgradeOrderExists": "Dieser Server wurde seit dem Kauf upgegradet.",
-      "upgradeOrderExistsDetail": "Ein automatischer Widerruf ist nicht möglich, da es nachfolgende Upgrade-Bestellungen für diesen Server gibt. Bitte eröffne ein Support-Ticket, damit wir das individuell klären können.",
-      "openSupportTicket": "Support-Ticket eröffnen"
+      "supportRequired": "Diesen Widerruf übernimmt unser Support.",
+      "supportReason": {
+        "FREE_CHANGE": "Du hast den Server nach dieser Bestellung kostenlos geändert (Downgrade oder Umverteilung). Deshalb können wir den Widerruf nicht automatisch abwickeln.",
+        "PAID_ORDER": "Für diesen Server gibt es eine spätere Bestellung, z. B. ein Upgrade oder eine Verlängerung. Deshalb können wir den Widerruf nicht automatisch abwickeln."
+      },
+      "supportPrefilledEligible": "Dein Widerrufsrecht bleibt bestehen. Klicke auf „Support kontaktieren“ und sende die Anfrage ab: Kategorie, Server und Text sind bereits ausgefüllt.",
+      "supportPrefilled": "Klicke auf „Support kontaktieren“ und sende die Anfrage ab: Kategorie, Server und Text sind bereits ausgefüllt.",
+      "ticketMessage": "Hiermit widerrufe ich die Bestellung {order}. Für den Server gibt es eine spätere Bestellung, daher ist kein automatischer Widerruf möglich.",
+      "ticketMessageFreeChange": "Hiermit widerrufe ich die Bestellung {order}. Der Server wurde nach der Bestellung kostenlos geändert, daher ist kein automatischer Widerruf möglich.",
+      "openSupportTicket": "Support kontaktieren"
+    },
+    "downgradeRunsUntil": "läuft bis {date}",
+    "unappliedChange": {
+        "PENDING": "wird angewendet",
+        "FAILED": "nicht angewendet"
     }
   },
   "profile": {
@@ -765,9 +840,9 @@
       "goToSecurity": "Zur Sicherheit",
       "loginMethods": "Aktive Anmeldemethoden",
       "signOutAllSessions": "Alle anderen Sitzungen beenden",
-      "signOutAllSessionsDescription": "Damit wirst du auf allen anderen Geräten abgemeldet.",
+      "signOutAllSessionsDescription": "Damit wirst Du auf allen anderen Geräten abgemeldet.",
       "signOutAllConfirmTitle": "Alle anderen Sitzungen beenden?",
-      "signOutAllConfirmDescription": "Auf diesem Gerät bleibst du angemeldet.",
+      "signOutAllConfirmDescription": "Auf diesem Gerät bleibst Du angemeldet.",
       "confirm": "Bestätigen",
       "cancel": "Abbrechen",
       "username": "Benutzername",
@@ -783,34 +858,34 @@
     },
     "twoFactor": {
       "title": "Zwei-Faktor-Authentifizierung",
-      "description": "Schütze dein Konto mit einer Authentifizierungs-App.",
+      "description": "Schütze Dein Konto mit einer Authentifizierungs-App.",
       "enabled": "Aktiviert",
       "disabled": "Deaktiviert",
       "enableButton": "2FA aktivieren",
       "disableButton": "2FA deaktivieren",
       "setupTitle": "Zwei-Faktor-Authentifizierung einrichten",
       "setupStep1Title": "QR-Code scannen",
-      "setupStep1Description": "Scanne diesen Code mit deiner Authentifizierungs-App (Google Authenticator, Authy, etc.).",
+      "setupStep1Description": "Scanne diesen Code mit Deiner Authentifizierungs-App (Google Authenticator, Authy, etc.).",
       "manualCode": "Oder gib diesen Code manuell ein:",
       "setupStep2Title": "Setup bestätigen",
-      "setupStep2Description": "Gib den 6-stelligen Code aus deiner Authentifizierungs-App ein.",
+      "setupStep2Description": "Gib den 6-stelligen Code aus Deiner Authentifizierungs-App ein.",
       "verificationCode": "Bestätigungscode",
       "verificationCodePlaceholder": "000000",
       "verifyButton": "Bestätigen & Aktivieren",
       "backupCodesTitle": "Sicherheitscodes speichern",
-      "backupCodesDescription": "Bewahre diese Codes sicher auf. Jeder Code kann einmalig verwendet werden, falls du keinen Zugriff auf deine Authenticator-App hast.",
+      "backupCodesDescription": "Bewahre diese Codes sicher auf. Jeder Code kann einmalig verwendet werden, falls Du keinen Zugriff auf Deine Authenticator-App hast.",
       "copyBackupCodes": "Codes kopieren",
       "copied": "Kopiert!",
       "savedConfirm": "Ich habe meine Sicherheitscodes gespeichert",
       "disableTitle": "Zwei-Faktor-Authentifizierung deaktivieren",
-      "disableDescription": "Gib dein Passwort ein, um die 2FA zu deaktivieren.",
+      "disableDescription": "Gib Dein Passwort ein, um die 2FA zu deaktivieren.",
       "disablePassword": "Passwort",
       "disablePasswordPlaceholder": "Dein aktuelles Passwort",
       "disableConfirm": "2FA deaktivieren",
       "disableCancel": "Abbrechen",
       "setupError": "2FA konnte nicht eingerichtet werden. Bitte versuche es erneut.",
       "verifyError": "Ungültiger Bestätigungscode. Bitte versuche es erneut.",
-      "disableError": "2FA konnte nicht deaktiviert werden. Bitte überprüfe dein Passwort.",
+      "disableError": "2FA konnte nicht deaktiviert werden. Bitte überprüfe Dein Passwort.",
       "enabledSuccess": "Zwei-Faktor-Authentifizierung wurde aktiviert.",
       "disabledSuccess": "Zwei-Faktor-Authentifizierung wurde deaktiviert.",
       "close": "Schließen",
@@ -819,20 +894,22 @@
       "notEnabledMessage": "Es ist keine Authentifizierungsmethode konfiguriert.",
       "password": "Passwort",
       "passwordPlaceholder": "Dein aktuelles Passwort",
-      "passwordStepDescription": "Bestätige dein Passwort, um die Einrichtung der Zwei-Faktor-Authentifizierung zu starten.",
+      "passwordStepDescription": "Bestätige Dein Passwort, um die Einrichtung der Zwei-Faktor-Authentifizierung zu starten.",
       "continueButton": "Weiter",
-      "oauthBlockedMessage": "Du bist über {provider} angemeldet. Die Zwei-Faktor-Authentifizierung ist nur für E-Mail/Passwort-Konten verfügbar – melde dich mit E-Mail und Passwort an, um sie zu verwalten."
+      "oauthBlockedMessage": "Du bist über {provider} angemeldet. Die Zwei-Faktor-Authentifizierung ist nur für die Anmeldung mit E-Mail und Passwort verfügbar – bei aktivierter 2FA wird die Anmeldung über Discord und Google deaktiviert. Melde Dich mit E-Mail und Passwort an, um sie zu verwalten.",
+      "oauthDisabledNotice": "Die Anmeldung über Discord und Google ist deaktiviert, solange 2FA aktiv ist. Melde Dich mit E-Mail oder Benutzername, Passwort und Authenticator-App an.",
+      "oauthDisabledSetupNotice": "Solange 2FA aktiviert ist, wird die Anmeldung über Discord und Google für dieses Konto deaktiviert, damit der Zwei-Faktor-Schutz nicht umgangen werden kann."
     },
     "sessions": {
       "title": "Aktive Sitzungen",
-      "description": "Verwalte alle Geräte, die aktuell mit deinem Konto verbunden sind.",
+      "description": "Verwalte alle Geräte, die aktuell mit Deinem Konto verbunden sind.",
       "currentSession": "Aktuell",
       "revokeButton": "Beenden",
       "revokeAllButton": "Alle anderen Sitzungen beenden",
       "revokeConfirmTitle": "Diese Sitzung beenden?",
       "revokeConfirmDescription": "Das Gerät dieser Sitzung wird abgemeldet.",
       "revokeAllConfirmTitle": "Alle anderen Sitzungen beenden?",
-      "revokeAllConfirmDescription": "Alle anderen Geräte werden abgemeldet. Auf diesem Gerät bleibst du angemeldet.",
+      "revokeAllConfirmDescription": "Alle anderen Geräte werden abgemeldet. Auf diesem Gerät bleibst Du angemeldet.",
       "confirm": "Bestätigen",
       "cancel": "Abbrechen",
       "noOtherSessions": "Keine anderen aktiven Sitzungen.",
@@ -1242,25 +1319,25 @@
       "satisfactory": {
         "map": {
           "title": "Interaktive Karte",
-          "description": "Sieh dir deine Fabrik auf der interaktiven Karte von satisfactory-calculator.com an. Sie lädt immer den neuesten Spielstand dieses Servers.",
+          "description": "Sieh Dir Deine Fabrik auf der interaktiven Karte von satisfactory-calculator.com an. Sie lädt immer den neuesten Spielstand dieses Servers.",
           "refresh": "Nach neuerem Spielstand suchen",
           "latestSave": "Neuester Spielstand",
           "savedAt": "Gespeichert {time} · {size}",
           "noSaveTitle": "Noch kein Spielstand",
-          "noSaveDescription": "Starte den Server, erstelle eine Sitzung und warte auf das erste Autosave. Danach kannst du es auf der Karte öffnen.",
+          "noSaveDescription": "Starte den Server, erstelle eine Sitzung und warte auf das erste Autosave. Danach kannst Du es auf der Karte öffnen.",
           "loadFailed": "Der Speicherordner konnte nicht gelesen werden. Versuche es gleich noch einmal.",
           "openLatest": "Neuesten Spielstand öffnen",
-          "latestHint": "Dieser Link lädt immer den neuesten Spielstand. Wenn du die Karte später neu lädst, siehst du deinen aktuellen Fortschritt.",
+          "latestHint": "Dieser Link lädt immer den neuesten Spielstand. Wenn Du die Karte später neu lädst, siehst Du Deinen aktuellen Fortschritt.",
           "allSaves": "Alle Spielstände ({count})",
           "openSave": "Öffnen",
           "openSaveLabel": "{name} in der interaktiven Karte öffnen",
-          "linkHint": "Öffnet satisfactory-calculator.com, eine unabhängige Seite, in einem neuen Tab. Diese Links gelten 24 Stunden. Einen dauerhaften Link für deine Mitspieler findest du unten unter „Mit deinen Mitspielern teilen“.",
+          "linkHint": "Öffnet satisfactory-calculator.com, eine unabhängige Seite, in einem neuen Tab. Diese Links gelten 24 Stunden. Einen dauerhaften Link für Deine Mitspieler findest Du unten unter „Mit Deinen Mitspielern teilen“.",
           "openFailedTitle": "Karte konnte nicht geöffnet werden",
           "openFailedDescription": "Bitte versuche es gleich noch einmal."
         },
         "share": {
-          "title": "Mit deinen Mitspielern teilen",
-          "description": "Ein Link für alle auf deinem Server. Er öffnet die interaktive Karte mit dem neuesten Spielstand, braucht kein Konto und funktioniert, bis du ihn ausschaltest.",
+          "title": "Mit Deinen Mitspielern teilen",
+          "description": "Ein Link für alle auf Deinem Server. Er öffnet die interaktive Karte mit dem neuesten Spielstand, braucht kein Konto und funktioniert, bis Du ihn ausschaltest.",
           "enabledLabel": "Link zum Teilen aktiviert",
           "linkLabel": "Link zum Teilen",
           "copy": "Kopieren",
@@ -1270,13 +1347,13 @@
           "neverUsed": "Noch nicht geöffnet",
           "regenerate": "Neuen Link erstellen",
           "regenerateTitle": "Neuen Link erstellen?",
-          "regenerateDescription": "Der aktuelle Link funktioniert sofort nicht mehr. Alle, mit denen du ihn geteilt hast, brauchen den neuen.",
+          "regenerateDescription": "Der aktuelle Link funktioniert sofort nicht mehr. Alle, mit denen Du ihn geteilt hast, brauchen den neuen.",
           "regenerateConfirm": "Neuen Link erstellen",
           "cancel": "Abbrechen",
           "loadFailed": "Der Link zum Teilen konnte nicht geladen werden. Versuche es gleich noch einmal.",
           "actionFailedTitle": "Der Link konnte nicht geändert werden",
           "actionFailedDescription": "Bitte versuche es gleich noch einmal.",
-          "warning": "Jeder mit diesem Link kann deinen neuesten Spielstand herunterladen. Wenn er an die falschen Leute gelangt, erstelle einen neuen Link oder schalte ihn aus."
+          "warning": "Jeder mit diesem Link kann Deinen neuesten Spielstand herunterladen. Wenn er an die falschen Leute gelangt, erstelle einen neuen Link oder schalte ihn aus."
         }
       }
     },
@@ -1374,7 +1451,7 @@
       },
       "dropZone": {
         "title": "Dateien hier ablegen",
-        "description": "Lade eine oder mehrere Dateien in das aktuelle Verzeichnis hoch. Ordner werden hier nicht angenommen.",
+        "description": "Lade eine oder mehrere Dateien (bis zu {maxSize} MB pro Datei) in das aktuelle Verzeichnis hoch. Ordner werden hier nicht angenommen.",
         "filesOnlyBadge": "Nur Dateien",
         "rejectTitle": "Ordner werden hier nicht unterstützt",
         "rejectDescription": "Nutze FTP/SFTP für Ordner-Uploads.",
@@ -1396,8 +1473,10 @@
       },
       "ftpPassword": {
         "dialogTitle": "FTP-Passwort ändern",
+        "dialogTitleChanged": "FTP-Passwort geändert",
         "dialogDescriptionSet": "Gib ein neues Passwort ein oder lasse die Felder leer, damit wir eines für Dich generieren.",
         "dialogDescriptionResult": "Kopiere das neue Passwort, bevor Du dieses Fenster schließt.",
+        "dialogDescriptionChanged": "Dein FTP-Passwort wurde erfolgreich geändert. Du kannst es ab sofort bei der Verbindung über FTP/SFTP verwenden.",
         "newPasswordLabel": "Neues Passwort",
         "confirmPasswordLabel": "Passwort bestätigen",
         "copyButton": "Kopieren",
@@ -1405,7 +1484,7 @@
         "doneButton": "Fertig",
         "setPasswordButton": "Passwort setzen",
         "generatePasswordButton": "Passwort generieren",
-        "warningText": "Dieses Passwort wird nur einmal angezeigt. Bewahre es an einem sicheren Ort auf, bevor Du den Dialog schließt.",
+        "warningText": "Nachdem Du diesen Dialog geschlossen hast, kann das generierte Passwort nicht erneut angezeigt werden. Bei Bedarf kannst Du jederzeit ein neues Passwort generieren.",
         "errors": {
           "passwordMismatch": "Passwörter stimmen nicht überein.",
           "passwordTooShort": "Passwort muss mindestens {min} Zeichen lang sein.",
@@ -1415,7 +1494,8 @@
           "passwordCopied": "Passwort kopiert",
           "passwordCopiedDescription": "Füge es in Deinen FTP-Client ein, um Dich anzumelden.",
           "passwordUpdated": "FTP-Passwort aktualisiert",
-          "passwordUpdatedDescription": "Verwende das folgende Passwort bei der Verbindung über SFTP.",
+          "passwordUpdatedDescription": "Dein neues Passwort ist ab sofort für Verbindungen über FTP/SFTP aktiv.",
+          "passwordUpdatedGeneratedDescription": "Verwende das folgende Passwort bei der Verbindung über SFTP.",
           "updateFailed": "Passwort konnte nicht aktualisiert werden",
           "copyFailed": "Passwort konnte nicht kopiert werden"
         }
@@ -1425,6 +1505,12 @@
         "dialogDescription": "Dateien werden nach {directory} hochgeladen",
         "selectFilesText": "Wähle von Deinem Gerät aus.",
         "chooseFilesButton": "Dateien auswählen",
+        "maxFileSizeInfo": "Maximale Dateigröße: {maxSize} MB pro Datei.",
+        "sftpHint": "Für größere Dateien nutze bitte SFTP (siehe FTP-Zugangsdaten auf der Datei-Manager-Seite).",
+        "fileTooLargeTitle": "Datei zu groß",
+        "filesTooLargeTitle": "Dateien zu groß",
+        "fileTooLargeSingleDescription": "„{fileName}“ ({fileSize}) überschreitet die maximale Upload-Größe von {maxSize} MB und wurde nicht hinzugefügt.",
+        "fileTooLargeMultipleDescription": "{count} Dateien überschreiten die maximale Upload-Größe von {maxSize} MB und wurden nicht hinzugefügt.",
         "selectedFilesLabel": "Ausgewählte Dateien:",
         "totalLabel": "Gesamt: {size}",
         "selectionLimitedMessage": "Nur die ersten {maxFiles} Dateien wurden ausgewählt. {omittedCount} Datei(en) wurden ignoriert.",
@@ -1514,6 +1600,14 @@
         "uploadCancelledDescription": "Der laufende Upload wurde gestoppt.",
         "uploadFailed": "Upload fehlgeschlagen",
         "unableToUpload": "Hochladen nicht möglich",
+        "uploadFileTooLarge": "Datei zu groß für den Upload",
+        "uploadFilesTooLarge": "Dateien zu groß für den Upload",
+        "uploadFileTooLargeSingleDescription": "„{fileName}“ ({fileSize}) überschreitet das Limit von {maxSize} MB. Bitte nutze SFTP für größere Dateien.",
+        "uploadFileTooLargeMultipleDescription": "{count} Dateien überschreiten das Limit von {maxSize} MB und wurden abgelehnt. Bitte nutze SFTP für größere Dateien.",
+        "uploadServerFileTooLargeDescription": "Der Upload überschreitet die maximal erlaubte Größe von {maxSize} MB. Bitte nutze SFTP für größere Dateien.",
+        "uploadBadRequestDescription": "Der Server hat den Upload abgelehnt (HTTP 400). Dateien über {maxSize} MB können nicht im Browser hochgeladen werden — bitte nutze stattdessen SFTP.",
+        "uploadFailedWithStatus": "Upload fehlgeschlagen (Serverfehler HTTP {status}).",
+        "uploadNetworkErrorDescription": "Upload wegen eines Netzwerk- oder Serverfehlers fehlgeschlagen. Wenn Du Dateien über {maxSize} MB hochlädst, nutze bitte SFTP.",
         "folderDropRejected": "Ordner-Upload braucht FTP/SFTP",
         "folderDropRejectedDescription": "Der Datei-Manager im Browser akzeptiert nur einzelne Dateien. Nutze die FTP/SFTP-Zugangsdaten für ganze Ordner."
       }
@@ -1581,7 +1675,7 @@
       },
       "startupCommand": {
         "label": "Startbefehl",
-        "description": "Passe den Startbefehl für deinen Server an.",
+        "description": "Passe den Startbefehl für Deinen Server an.",
         "save": "Speichern",
         "saving": "Speichert...",
         "saveFailed": "Startbefehl konnte nicht gespeichert werden",
@@ -1593,7 +1687,7 @@
         "variablesHint": {
           "label": "Wie Variablen funktionieren",
           "title": "Variablen im Startbefehl",
-          "description": "Abschnitte in der Form '{{VARIABLE}}' sind Variablen. Sie werden kurz vor dem Serverstart durch die echten Werte ersetzt (z. B. Arbeitsspeicher oder die Server-Jar), sodass der Befehl portabel bleibt, statt diese Werte fest einzutragen. Lass die Variabeln so, du kannst nicht mehr RAM bekommen wenn du es dort änderst :)",
+          "description": "Abschnitte in der Form '{{VARIABLE}}' sind Variablen. Sie werden kurz vor dem Serverstart durch die echten Werte ersetzt (z. B. Arbeitsspeicher oder die Server-Jar), sodass der Befehl portabel bleibt, statt diese Werte fest einzutragen. Lass die Variablen so, Du kannst nicht mehr RAM bekommen, wenn Du es dort änderst :)",
           "filledLabel": "Löst aktuell auf zu"
         }
       }
@@ -1628,6 +1722,15 @@
       "willExtendTo": "Neues Ablaufdatum: {date}",
       "button": "Kostenlos verlängern",
       "extending": "Verlängere...",
+      "cooldownButton": "Verfügbar in {time}",
+      "cooldownHint": "{hours, plural, one {Du kannst Deinen Server nur einmal pro Stunde verlängern.} other {Du kannst Deinen Server nur einmal alle # Stunden verlängern.}} Nächste Verlängerung möglich in {time}",
+      "cooldownTime": {
+        "hoursMinutes": "{hours} Std. {minutes} Min.",
+        "hoursOnly": "{hours} Std.",
+        "minutesSeconds": "{minutes} Min. {seconds} Sek.",
+        "minutesOnly": "{minutes} Min.",
+        "secondsOnly": "{seconds} Sek."
+      },
       "success": {
         "title": "Server verlängert!",
         "description": "Dein kostenloser Server wurde erfolgreich verlängert."
@@ -1921,9 +2024,13 @@
   "upgradeCheckout": {
     "errorTitle": "Checkout-Fehler",
     "errorDescription": "Beim Checkout ist ein Fehler aufgetreten.",
-    "backToConfig": "← Zurück zur Konfiguration",
+    "backToConfig": "Zurück zur Konfiguration",
     "preparing": "Checkout wird vorbereitet…",
-    "goBack": "← Zurück"
+    "goBack": "← Zurück",
+    "previousUpgradePending": "Dein vorheriges Upgrade wird gerade noch angewendet. Bitte versuche es in einer Minute erneut.",
+    "previousUpgradeFailed": "Dein vorheriges Upgrade konnte noch nicht angewendet werden. Wir wurden benachrichtigt und kümmern uns darum; melde Dich beim Support, wenn es eilt.",
+    "serverChanged": "Dein Server wurde inzwischen geändert. Bitte prüfe die aktuelle Konfiguration und den Preis und versuche es erneut.",
+    "refundPending": "Für diesen Server läuft gerade ein Widerruf oder eine Erstattung. Bis das abgeschlossen ist, kann er nicht geändert werden."
   },
   "menu": {
     "games": "Spiele",
@@ -1939,7 +2046,7 @@
     "hero": {
       "badge": "Preise",
       "title": "Faire, transparente Preise",
-      "subtitle": "Du wählst eine Performance Gruppe, das bestimmt die Basis Performance, damit läuft der Server flüssiger. Dann wählst du CPU und RAM nach Anforderungen von deinem Spiel. Zum Schluss noch die Ressourcen, wie viel Speicherplatz, Backups und Ports du brauchst."
+      "subtitle": "Du wählst eine Performance Gruppe, das bestimmt die Basis Performance, damit läuft der Server flüssiger. Dann wählst Du CPU und RAM nach Anforderungen von Deinem Spiel. Zum Schluss noch die Ressourcen, wie viel Speicherplatz, Backups und Ports Du brauchst."
     },
     "highlights": {
       "noSubscription": "Kein Abo",
@@ -2100,7 +2207,7 @@
   },
   "contact": {
     "title": "Kontakt",
-    "description": "Hast du eine Frage, einen Vorschlag oder möchtest uns einfach erreichen? Schreib uns eine E-Mail und wir melden uns bei dir."
+    "description": "Hast Du eine Frage, einen Vorschlag oder möchtest uns einfach erreichen? Schreib uns eine E-Mail und wir melden uns bei Dir."
   },
   "supportTickets": {
     "landing": {
@@ -2109,7 +2216,10 @@
       "yourTickets": "Deine Tickets",
       "loginHint": "<strong>Melde Dich an</strong>, um ein Ticket zu eröffnen und Deine Unterhaltungen zu verfolgen.",
       "emailTitle": "Lieber per E-Mail?",
-      "emailText": "Über ein Ticket erreichst Du uns am schnellsten und alles bleibt an einem Ort. Wenn Du trotzdem lieber eine E-Mail schreibst, erreichst Du uns unter <email></email>."
+      "emailText": "Über ein Ticket erreichst Du uns am schnellsten und alles bleibt an einem Ort. Wenn Du trotzdem lieber eine E-Mail schreibst, erreichst Du uns unter <email></email>.",
+      "copyEmail": "E-Mail kopieren",
+      "copyEmailSuccess": "E-Mail-Adresse kopiert",
+      "copyEmailError": "E-Mail konnte nicht kopiert werden"
     },
     "categories": {
       "GENERAL": {
@@ -2163,6 +2273,9 @@
       "serverLabel": "Betroffener Server",
       "serverNone": "Kein bestimmter Server",
       "serverHelper": "Optional, hilft uns aber, Deinen Server schneller zu finden.",
+      "serverRam": "{gb} GB RAM",
+      "serverRunsUntil": "läuft bis {date}",
+      "serverExpiredOn": "abgelaufen am {date}",
       "suspended": "gesperrt",
       "subjectLabel": "Betreff",
       "subjectPlaceholder": "Kurze Zusammenfassung Deines Anliegens",
@@ -2287,7 +2400,7 @@
     "title": "Interaktive Karte",
     "invalid": {
       "title": "Diesen Karten-Link gibt es nicht",
-      "description": "Prüfe, ob du den ganzen Link kopiert hast, oder frag den Serverbesitzer nach einem neuen."
+      "description": "Prüfe, ob Du den ganzen Link kopiert hast, oder frag den Serverbesitzer nach einem neuen."
     },
     "disabled": {
       "title": "Dieser Karten-Link ist ausgeschaltet",

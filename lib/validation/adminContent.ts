@@ -4,7 +4,6 @@ import {
     LogLevel,
     LogSource,
     LogType,
-    TicketStatus,
     ChangelogEntryType,
     WorkerJobType,
 } from '@/app/client/generated/enums';
@@ -203,9 +202,4 @@ export const logUserSearchSchema = z.object({
 
 export const logUserServersSchema = z.object({
     userId: nonEmptyIdSchema,
-});
-
-export const ticketStatusUpdateSchema = z.object({
-    ticketId: positiveIntSchema,
-    status: z.nativeEnum(TicketStatus),
 });

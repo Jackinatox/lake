@@ -9,15 +9,21 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import { UploadCloud } from 'lucide-react';
+import { AlertCircle, UploadCloud } from 'lucide-react';
 import { formatFileSize } from '@/lib/Pterodactyl/file-utils';
-import { ChangeEvent, ReactNode, memo, useMemo, useState } from 'react';
+import { ChangeEvent, ReactNode, memo, useMemo } from 'react';
 import { useTranslations } from 'next-intl';
-import { limitFileList, MAX_UPLOAD_FILES } from '../uploadLimits';
+import { DEFAULT_FILE_UPLOAD_MAX_SIZE_MB } from '@/app/GlobalConstants';
+import {
+    formatMaxUploadFileSizeMB,
+    MAX_UPLOAD_FILES,
+    type OversizedUploadFile,
+} from '../uploadLimits';
 
 interface FileUploadDialogProps {
     children?: ReactNode;
@@ -26,6 +32,10 @@ interface FileUploadDialogProps {
     progress: number;
     isUploading: boolean;
     files: FileList | null;
+    maxUploadFileSizeMB?: number;
+    oversizedFiles?: OversizedUploadFile[];
+    omittedCount?: number;
+    uploadError?: string | null;
     onOpenChange: (open: boolean) => void;
     onFileSelect: (files: FileList | null) => void;
     onAbort: () => void;
@@ -48,13 +58,18 @@ const FileUploadDialogComponent = ({
     progress,
     isUploading,
     files,
+    maxUploadFileSizeMB = DEFAULT_FILE_UPLOAD_MAX_SIZE_MB,
+    oversizedFiles = [],
+    omittedCount = 0,
+    uploadError,
     onOpenChange,
     onFileSelect,
     onAbort,
     onUpload,
 }: FileUploadDialogProps) => {
     const t = useTranslations('gameserver.fileManager.upload');
-    const [omittedCount, setOmittedCount] = useState(0);
+    const displayMaxUploadFileSizeMB = formatMaxUploadFileSizeMB(maxUploadFileSizeMB);
+
     const progressLabel = useMemo(() => {
         if (!isUploading) return null;
         return `${progress}%`;
@@ -64,33 +79,22 @@ const FileUploadDialogComponent = ({
 
     const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
         const selected = event.target.files;
-        if (!selected || selected.length === 0) {
-            setOmittedCount(0);
-            onFileSelect(null);
-            return;
-        }
-
-        if (selected.length > MAX_UPLOAD_FILES) {
-            setOmittedCount(selected.length - MAX_UPLOAD_FILES);
-            onFileSelect(limitFileList(selected));
-        } else {
-            setOmittedCount(0);
-            onFileSelect(selected);
-        }
+        onFileSelect(selected && selected.length > 0 ? selected : null);
+        event.target.value = '';
     };
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             {children && <DialogTrigger asChild>{children}</DialogTrigger>}
-            <DialogContent className="max-h-[85vh] overflow-hidden">
-                <DialogHeader>
+            <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden">
+                <DialogHeader className="shrink-0">
                     <DialogTitle>{t('dialogTitle')}</DialogTitle>
                     <DialogDescription>
                         {t('dialogDescription', { directory: formatDirectory(directory) })}
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="space-y-4 overflow-hidden">
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
                     <div className="rounded-lg border border-dashed p-6 text-center">
                         <UploadCloud className="mx-auto h-10 w-10 text-muted-foreground" />
                         <p className="mt-4 text-sm text-muted-foreground">{t('selectFilesText')}</p>
@@ -110,7 +114,63 @@ const FileUploadDialogComponent = ({
                                 disabled={isUploading}
                             />
                         </div>
+                        <p className="mt-4 text-xs font-medium text-muted-foreground">
+                            {t('maxFileSizeInfo', { maxSize: displayMaxUploadFileSizeMB })}
+                        </p>
+                        {oversizedFiles.length === 0 && (
+                            <p className="mt-1 text-xs text-muted-foreground">{t('sftpHint')}</p>
+                        )}
                     </div>
+
+                    {oversizedFiles.length > 0 && (
+                        <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>
+                                {oversizedFiles.length === 1
+                                    ? t('fileTooLargeTitle')
+                                    : t('filesTooLargeTitle')}
+                            </AlertTitle>
+                            <AlertDescription className="space-y-2">
+                                <p>
+                                    {oversizedFiles.length === 1
+                                        ? t('fileTooLargeSingleDescription', {
+                                              fileName: oversizedFiles[0].name,
+                                              fileSize: formatFileSize(oversizedFiles[0].size),
+                                              maxSize: displayMaxUploadFileSizeMB,
+                                          })
+                                        : t('fileTooLargeMultipleDescription', {
+                                              count: oversizedFiles.length,
+                                              maxSize: displayMaxUploadFileSizeMB,
+                                          })}
+                                </p>
+                                {oversizedFiles.length > 1 && (
+                                    <ul className="max-h-24 space-y-1 overflow-y-auto rounded bg-destructive/10 p-2 text-xs">
+                                        {oversizedFiles.map((file, index) => (
+                                            <li
+                                                key={`${file.name}-${file.size}-${index}`}
+                                                className="flex items-center gap-2"
+                                            >
+                                                <span className="min-w-0 flex-1 truncate font-mono">
+                                                    {file.name}
+                                                </span>
+                                                <span className="shrink-0 tabular-nums">
+                                                    {formatFileSize(file.size)}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                                <p className="text-xs">{t('sftpHint')}</p>
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {uploadError && (
+                        <Alert variant="destructive">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertDescription>{uploadError}</AlertDescription>
+                        </Alert>
+                    )}
 
                     {files && files.length > 0 && (
                         <div className="rounded-md border bg-muted/40 p-3 text-sm overflow-hidden">
@@ -163,7 +223,7 @@ const FileUploadDialogComponent = ({
                     )}
                 </div>
 
-                <DialogFooter className="gap-2">
+                <DialogFooter className="shrink-0 gap-2">
                     <Button
                         type="button"
                         variant="outline"

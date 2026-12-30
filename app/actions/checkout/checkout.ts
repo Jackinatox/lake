@@ -2,7 +2,7 @@
 
 import { PAID_UPGRADE_DISABLED } from '@/lib/paidUpgrade';
 import { auth } from '@/auth';
-import { calculateNew, calculateUpgradeCost } from '@/lib/GlobalFunctions/paymentLogic';
+import { calculateNew } from '@/lib/GlobalFunctions/paymentLogic';
 import { formatVCoresFromPercent } from '@/lib/GlobalFunctions/formatVCores';
 import { formatMBToGiB } from '@/lib/GlobalFunctions/ptResourceLogic';
 import { JobId, provisionServerWithWorker } from '@/lib/Pterodactyl/createServers/provisionServer';
@@ -12,10 +12,32 @@ import { getKeyValueBooleanFresh, getKeyValueNumber } from '@/lib/keyValue';
 import { refuseIfSuspended, SERVER_SUSPENDED_MESSAGE } from '@/lib/gameserver/requireUnsuspended';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
-import { resolveResourceTier } from '@/lib/resourceTier';
-import { checkoutParamsSchema, gameConfigSchema } from '@/lib/validation/order';
+import {
+    checkoutParamsSchema,
+    checkoutUpgradeParamsSchema,
+    gameConfigSchema,
+} from '@/lib/validation/order';
 import { stripe } from '@/lib/stripe';
 import { GameConfig, HardwareConfig, ServerConfig } from '@/models/config';
+import { loadUpgradeContext } from '@/lib/upgrade/loadUpgradeContext';
+import { fetchServerUsage } from '@/lib/upgrade/serverUsage';
+import {
+    expireOpenUpgradeCheckouts,
+    findServerChangeBlock,
+    lockServerChanges,
+    serverStateSelect,
+    type ServerChangeBlock,
+} from '@/lib/upgrade/serverChangeGuards';
+import { hasSameBuild, serverStateKey } from '@/lib/upgrade/serverState';
+import { tierBlockers } from '@/lib/upgrade/tierEligibility';
+import {
+    extendedExpiry,
+    isValidHardware,
+    quoteServerChange,
+    type ServerSpec,
+} from '@/lib/upgrade/pricing';
+import type { UPGRADE_DURATIONS } from '@/lib/validation/common';
+import type { z } from 'zod';
 import { headers } from 'next/headers';
 import {
     FREE_SERVER_CREATION_ENABLED,
@@ -36,10 +58,15 @@ type CreateCheckoutSessionParams = {
     locale?: 'de' | 'en';
     startDate: Date;
     endDate: Date;
+    /** When the Stripe session stops accepting payment (Stripe default: 24 h, minimum 30 min) */
+    expiresAt?: Date;
+    /** Upgrades: `serverStateKey` the price is based on, checked again when it is paid */
+    basedOn?: string;
 };
 
 async function createCheckoutSession(params: CreateCheckoutSessionParams) {
-    const { lineItems, orderId, stripeUserId, locale, startDate, endDate } = params;
+    const { lineItems, orderId, stripeUserId, locale, startDate, endDate, expiresAt, basedOn } =
+        params;
 
     const formatDate = (d: Date) =>
         d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -79,10 +106,11 @@ async function createCheckoutSession(params: CreateCheckoutSessionParams) {
                 quantity: 1,
             },
         ],
-        metadata: { orderId },
+        metadata: { orderId, ...(basedOn && { basedOn }) },
         tax_id_collection: { enabled: false },
         automatic_tax: { enabled: false },
         customer: stripeUserId,
+        ...(expiresAt && { expires_at: Math.floor(expiresAt.getTime() / 1000) }),
     });
 }
 
@@ -118,9 +146,11 @@ export type CheckoutParams =
     | {
           type: 'UPGRADE';
           locale: 'de' | 'en';
-          upgradeConfig: HardwareConfig;
           ptServerId: string;
           resourceTierId: number;
+          cpuPercent: number;
+          ramMb: number;
+          extendDays: (typeof UPGRADE_DURATIONS)[number];
       }
     | {
           type: 'TO_PAYED';
@@ -129,9 +159,13 @@ export type CheckoutParams =
           hardwareConfig: HardwareConfig;
       };
 
-export async function checkoutAction(
-    params: CheckoutParams,
-): Promise<{ client_secret: string | null; orderId: string; sessionId: string }> {
+type CheckoutSuccess = { client_secret: string | null; orderId: string; sessionId: string };
+/** Expected refusals the UI explains itself; returned, because Next.js masks thrown messages. */
+/** `SERVER_CHANGED`: another change of the server got in between, the quote is outdated */
+export type CheckoutRefusal = { error: ServerChangeBlock | 'SERVER_CHANGED' };
+export type CheckoutResult = CheckoutSuccess | CheckoutRefusal;
+
+export async function checkoutAction(params: CheckoutParams): Promise<CheckoutResult> {
     // Destructure inside each switch branch so TypeScript can narrow the discriminated union correctly
 
     const session = await auth.api.getSession({
@@ -238,159 +272,7 @@ export async function checkoutAction(
             if (PAID_UPGRADE_DISABLED) {
                 throw new Error('Upgrade und Verlängerung sind vorübergehend nicht verfügbar.');
             }
-            const { ptServerId, upgradeConfig, resourceTierId } = validatedParams;
-            const { cpuPercent, ramMb, durationsDays } = upgradeConfig;
-
-            const server = await prisma.gameServer.findFirst({
-                where: { ptServerId: ptServerId, userId: user.id },
-            });
-
-            if (!server)
-                throw new Error(
-                    `No Server Found for upgrade. ptServerId: ${ptServerId}, userId: ${user.id}`,
-                );
-
-            // Never take money for a server the user cannot reach: the unsuspend guard in
-            // `upgradeGameServer` would refuse to release it once the payment lands.
-            if (await refuseIfSuspended(server.id, 'checkoutUpgrade', user.id)) {
-                throw new Error(SERVER_SUSPENDED_MESSAGE);
-            }
-
-            const performanceGroup = await prisma.location.findUnique({
-                where: { id: server.locationId },
-                include: { cpu: true, ram: true },
-            });
-
-            if (!performanceGroup)
-                throw new Error(
-                    `No performanceGroup Found for upgrade. ptServerId: ${ptServerId}, userId: ${user.id} pfId: ${server.locationId}`,
-                );
-
-            const resourceTiers = await prisma.resourceTier.findMany({
-                orderBy: [{ sorting: 'asc' }, { id: 'asc' }],
-                select: {
-                    id: true,
-                    name: true,
-                    diskMB: true,
-                    backups: true,
-                    ports: true,
-                    priceCents: true,
-                    enabled: true,
-                },
-            });
-
-            const currentTier = resolveResourceTier(resourceTiers, {
-                resourceTierId: server.resourceTierId,
-                diskMB: server.diskMB,
-                backupCount: server.backupCount,
-                allocations: server.allocations,
-            });
-            const newTier = resourceTiers.find((tier) => tier.id === resourceTierId);
-
-            if (!newTier) throw new Error(`ResourceTier not found: ${resourceTierId}`);
-            if (!newTier.enabled && currentTier?.id !== newTier.id) {
-                throw new Error('Selected resource tier is no longer available');
-            }
-
-            const oldConfig: HardwareConfig = {
-                cpuPercent: server.cpuPercent,
-                ramMb: server.ramMB,
-                diskMb: server.diskMB,
-                backupCount: server.backupCount,
-                allocations: server.allocations,
-                durationsDays: Math.max(
-                    0,
-                    Math.round(
-                        (server.expires.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24),
-                    ),
-                ),
-                pfGroupId: server.locationId,
-            };
-
-            const targetConfig: HardwareConfig = {
-                cpuPercent,
-                ramMb,
-                diskMb: newTier.diskMB,
-                backupCount: newTier.backups,
-                allocations: newTier.ports,
-                durationsDays: durationsDays,
-                pfGroupId: server.locationId,
-            };
-
-            const price = calculateUpgradeCost({
-                currentConfig: oldConfig,
-                targetConfig,
-                performanceGroup,
-                currentTierPriceCents: currentTier?.priceCents ?? 0,
-                newTierPriceCents: newTier.priceCents,
-            });
-
-            const order = await prisma.gameServerOrder.create({
-                data: {
-                    type: params.type,
-                    gameServerId: server.id,
-                    userId: user.id,
-                    ramMB: targetConfig.ramMb,
-                    cpuPercent: targetConfig.cpuPercent,
-                    backupCount: targetConfig.backupCount,
-                    allocations: targetConfig.allocations,
-                    diskMB: targetConfig.diskMb,
-                    creationLocationId: server.locationId,
-                    creationGameDataId: server.gameDataId,
-                    resourceTierId: newTier.id,
-                    price: price.totalCents,
-                    expiresAt: new Date(
-                        Math.max(server.expires.getTime(), new Date().getTime()) +
-                            durationsDays * 24 * 60 * 60 * 1000 +
-                            LEGAL_GRACE_PERIOD_MS,
-                    ),
-                    status: 'PENDING',
-                },
-            });
-
-            // 2. Create Stripe Checkout Session
-            const cpuDiff = cpuPercent - oldConfig.cpuPercent;
-            const ramDiffMb = ramMb - oldConfig.ramMb;
-            const tierChanged = currentTier?.id !== newTier.id;
-
-            const changeParts: string[] = [];
-            if (cpuDiff !== 0) changeParts.push(`+${cpuDiff}% CPU`);
-            if (ramDiffMb !== 0) changeParts.push(`+${formatMBToGiB(ramDiffMb)} RAM`);
-            if (tierChanged) {
-                changeParts.push(
-                    `Tier ${currentTier?.name ?? formatMBToGiB(oldConfig.diskMb)} -> ${newTier.name ?? formatMBToGiB(newTier.diskMB)}`,
-                );
-            }
-            const changeStr = changeParts.length > 0 ? `${changeParts.join(', ')}; ` : '';
-            const finalStr: string[] = [];
-            if (cpuPercent !== oldConfig.cpuPercent) finalStr.push(`${cpuPercent}% CPU`);
-            if (ramMb !== oldConfig.ramMb) finalStr.push(`${formatMBToGiB(ramMb)} RAM`);
-            finalStr.push(`${newTier.name ?? formatMBToGiB(newTier.diskMB)} Tier`);
-            const upgradeDescription = `${changeStr}${finalStr.join(', ')}${finalStr.length > 0 ? ', ' : ''}+${durationsDays} Tage`;
-
-            const stripeSession = await createCheckoutSession({
-                lineItems: [
-                    {
-                        name: `Server Upgrade: ${upgradeDescription}`,
-                        amountCents: price.totalCents,
-                    },
-                ],
-                orderId: String(order.id),
-                stripeUserId,
-                locale: params.locale,
-                startDate: new Date(),
-                endDate: order.expiresAt,
-            });
-
-            const client_secret = stripeSession.client_secret;
-
-            // 3. Save Stripe Session ID and Client Secret
-            await prisma.gameServerOrder.update({
-                where: { id: order.id },
-                data: { stripeSessionId: stripeSession.id, stripeClientSecret: client_secret },
-            });
-
-            return { client_secret, orderId: order.id, sessionId: stripeSession.id };
+            return checkoutServerChange(validatedParams, user.id, user.ptKey, stripeUserId);
         }
         case 'TO_PAYED': {
             throw new Error('Feature not implemented yet.');
@@ -398,6 +280,201 @@ export async function checkoutAction(
             // return { client_secret: client_secret };
         }
     }
+}
+
+/** How long an upgrade checkout can be paid: short, because the price depends on the time left. */
+// Stripe requires at least 30 min; one extra minute absorbs clock skew.
+const UPGRADE_SESSION_TTL_MS = 31 * 60 * 1000;
+
+/**
+ * Checkout for upgrading and/or extending a paid server (downgrades and rebalancing are free and
+ * go through `changeServerWithRuntimeAction` instead). All numbers are
+ * recomputed here from the DB and live Pterodactyl usage; the client only sends the wish.
+ * See docs/server-upgrade.md.
+ */
+async function checkoutServerChange(
+    params: z.infer<typeof checkoutUpgradeParamsSchema>,
+    userId: string,
+    ptKey: string | null | undefined,
+    stripeUserId: string,
+): Promise<CheckoutResult> {
+    const { ptServerId, resourceTierId, cpuPercent, ramMb, extendDays } = params;
+
+    const ctx = await loadUpgradeContext(ptServerId, userId);
+    if (!ctx) {
+        throw new Error(
+            `No Server Found for upgrade. ptServerId: ${ptServerId}, userId: ${userId}`,
+        );
+    }
+    const { server, location, currentTier, current } = ctx;
+
+    // Never take money for a server the user cannot reach: the unsuspend guard in
+    // `upgradeGameServer` would refuse to release it once the payment lands.
+    if (await refuseIfSuspended(server.id, 'checkoutUpgrade', userId)) {
+        throw new Error(SERVER_SUSPENDED_MESSAGE);
+    }
+
+    // Early answer before the slower checks; repeated under the lock below.
+    const block = await findServerChangeBlock(server.id, userId);
+    if (block) return { error: block };
+
+    // Location stays the server's own. A location switch needs a server transfer in
+    // Pterodactyl and is being built separately — add it here once that exists.
+
+    if (!isValidHardware(location, current, { cpuPercent, ramMb })) {
+        throw new Error('CPU/RAM selection is outside the allowed range');
+    }
+
+    const newTier = ctx.tierOptions.find((tier) => tier.id === resourceTierId);
+    if (!newTier) throw new Error('Selected resource tier is not available');
+
+    if (newTier.id !== currentTier?.id) {
+        const usage = ptKey ? await fetchServerUsage(ptServerId, ptKey) : null;
+        const blockers = tierBlockers(newTier, currentTier, usage);
+        if (blockers.length > 0) {
+            logger.info('Refused upgrade checkout: tier does not fit the server', 'PAYMENT', {
+                userId,
+                gameServerId: server.id,
+                details: { resourceTierId, blockers, usage },
+            });
+            throw new Error('Selected resource tier does not fit the current server usage');
+        }
+    }
+
+    const target: ServerSpec = {
+        cpuPercent,
+        ramMb,
+        tierId: newTier.id,
+        tierPriceCents: newTier.priceCents,
+    };
+    const now = new Date();
+    const quote = quoteServerChange({
+        pf: location,
+        current,
+        target,
+        remainingMs: server.expires.getTime() - now.getTime(),
+        extendDays,
+    });
+    if (quote.status !== 'OK') {
+        throw new Error(`Upgrade cannot be checked out: ${quote.status}`);
+    }
+
+    const alreadyExpired = server.expires.getTime() <= now.getTime();
+    const expiresAt = new Date(
+        extendedExpiry(server.expires, extendDays, now).getTime() +
+            (alreadyExpired && extendDays > 0 ? LEGAL_GRACE_PERIOD_MS : 0),
+    );
+
+    // Only one open upgrade checkout per server: an older one was priced against the
+    // config it saw then, so paying it after this one would charge the wrong amount.
+    await expireOpenUpgradeCheckouts(server.id, userId);
+
+    // A free change could have been made since the quote above: re-check under the shared lock,
+    // so the order never carries a price and expiry based on an older state.
+    const created = await prisma.$transaction(async (tx) => {
+        await lockServerChanges(tx, server.id);
+        const lateBlock = await findServerChangeBlock(server.id, userId, tx);
+        if (lateBlock) return { error: lateBlock };
+        const fresh = await tx.gameServer.findUniqueOrThrow({
+            where: { id: server.id },
+            select: serverStateSelect,
+        });
+        if (!hasSameBuild(fresh, server) || fresh.expires.getTime() !== server.expires.getTime()) {
+            return { error: 'SERVER_CHANGED' as const };
+        }
+        const order = await tx.gameServerOrder.create({
+            data: {
+                // Refunds revert an UPGRADE to the previous order (lib/refund/undoRefundedOrder.ts).
+                // A cheaper config while time is left is refused by the quote (`USE_DOWNGRADE`):
+                // that goes through the free change (app/actions/upgrade/runtimeChange.ts).
+                type: 'UPGRADE',
+                gameServerId: server.id,
+                userId,
+                ramMB: ramMb,
+                cpuPercent,
+                diskMB: newTier.diskMB,
+                backupCount: newTier.backups,
+                allocations: newTier.ports,
+                creationLocationId: location.id,
+                creationGameDataId: server.gameDataId,
+                resourceTierId: newTier.id,
+                price: quote.totalCents,
+                expiresAt,
+                status: 'PENDING',
+                // Not the DB's now(), which is the transaction start (before the lock was granted)
+                createdAt: new Date(),
+            },
+        });
+        return { order };
+    });
+    if (created.error !== undefined) return { error: created.error };
+    const { order } = created;
+
+    const parts: string[] = [];
+    if (quote.specChanged) {
+        parts.push(
+            `${formatVCoresFromPercent(cpuPercent)}, ${formatMBToGiB(ramMb)} RAM, ${newTier.name?.trim() || formatMBToGiB(newTier.diskMB)} (${formatMBToGiB(newTier.diskMB)} Speicher, ${newTier.backups} Backups, ${newTier.ports} Ports)`,
+        );
+    }
+    if (extendDays > 0) parts.push(`+${extendDays} Tage`);
+    const title = quote.specChanged
+        ? extendDays > 0
+            ? 'Server-Änderung und Verlängerung'
+            : 'Server-Änderung'
+        : 'Server-Verlängerung';
+
+    const stripeSession = await createCheckoutSession({
+        lineItems: [{ name: `${title}: ${parts.join(', ')}`, amountCents: quote.totalCents }],
+        orderId: String(order.id),
+        stripeUserId,
+        locale: params.locale,
+        startDate: now,
+        endDate: order.expiresAt,
+        expiresAt: new Date(now.getTime() + UPGRADE_SESSION_TTL_MS),
+        basedOn: serverStateKey(server),
+    });
+
+    // While the session was being created this order had no session id yet, so a newer change or
+    // a refund could not expire it (`expireOpenUpgradeCheckouts`). Either it sees the id now, or we see it here.
+    const superseded = await prisma.$transaction(async (tx) => {
+        await lockServerChanges(tx, server.id);
+        await tx.gameServerOrder.update({
+            where: { id: order.id },
+            data: {
+                stripeSessionId: stripeSession.id,
+                stripeClientSecret: stripeSession.client_secret,
+            },
+        });
+        // A refund that is in progress, or another change
+        const refundOrChange = await findServerChangeBlock(server.id, userId, tx);
+        if (refundOrChange) return refundOrChange;
+        const newer = await tx.gameServerOrder.findFirst({
+            where: {
+                gameServerId: server.id,
+                type: { in: ['UPGRADE', 'DOWNGRADE'] },
+                status: { in: ['PENDING', 'PAID'] },
+                createdAt: { gt: order.createdAt },
+            },
+            select: { id: true },
+        });
+        return newer?.id ?? null;
+    });
+    if (superseded) {
+        logger.info('Upgrade checkout superseded while it was being created', 'PAYMENT', {
+            userId,
+            gameServerId: server.id,
+            details: { orderId: order.id, supersededBy: superseded },
+        });
+        // The `checkout.session.expired` webhook then marks the order EXPIRED.
+        await stripe.checkout.sessions.expire(stripeSession.id);
+        return { error: 'SERVER_CHANGED' };
+    }
+
+    return {
+        client_secret: stripeSession.client_secret,
+        orderId: order.id,
+        sessionId: stripeSession.id,
+    };
 }
 
 // Create a free GameServer
@@ -479,4 +556,3 @@ export async function checkoutFreeGameServer(gameConfig: GameConfig): Promise<Jo
         throw new Error('Interner Fehler - Server konnte nicht erstellt werden');
     }
 }
-

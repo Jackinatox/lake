@@ -76,7 +76,7 @@ export default function ServerSummary({ stats, activeAttention, filterCount }: S
                     tone={stats.byStatus.EXPIRED > 0 ? STATUS_META.EXPIRED.text : undefined}
                 />
                 <Tile
-                    label="Suspended"
+                    label="Quarantined"
                     value={String(suspended)}
                     hint={suspended > 0 ? 'incl. grace window' : 'nothing quarantined'}
                     tone={suspended > 0 ? 'text-red-600 dark:text-red-400' : undefined}

@@ -13,16 +13,21 @@ import {
 import AdminUserPicker from '@/components/admin/AdminUserPicker';
 import type { LogUserOption } from '@/app/actions/logs/getLogs';
 import { useDebounce } from '@/hooks/use-debounce';
-import { GameServerStatus, GameServerType } from '@/app/client/generated/enums';
+import { GameServerType } from '@/app/client/generated/enums';
+import type { GameServerStatus } from '@/app/client/generated/enums';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
     CREATED_RANGE_KEYS,
     CREATED_RANGE_META,
     DEFAULT_CREATED_RANGE,
     DEFAULT_SUSPENSION_FILTER,
+    STATUS_GROUPS,
     SUSPENSION_FILTER_KEYS,
+    statusParam,
     SUSPENSION_FILTER_META,
 } from '@/lib/gameserver/adminServers';
-import { Search, X } from 'lucide-react';
+import { ChevronsUpDown, Search, X } from 'lucide-react';
 import { ThemeImage } from '@/components/ui/theme-image';
 import { cn } from '@/lib/utils';
 import { STATUS_META, TYPE_META } from './presentation';
@@ -53,6 +58,112 @@ function Field({
             <span className="block text-[11px] font-medium text-muted-foreground">{label}</span>
             {children}
         </div>
+    );
+}
+
+const ALL_STATUSES = STATUS_GROUPS.flatMap((group) => group.statuses);
+
+/** No status param = everything except deleted servers. */
+const DEFAULT_STATUSES = ALL_STATUSES.filter((status) => status !== 'DELETED');
+
+const sameSet = (a: GameServerStatus[], b: GameServerStatus[]) =>
+    a.length === b.length && a.every((status) => b.includes(status));
+
+/** What the trigger says about a set of statuses — the group name when it is exactly one group. */
+function statusSummary(statuses: GameServerStatus[]): string {
+    if (statuses.length === 0) return 'All, excl. deleted';
+    if (statuses.length === ALL_STATUSES.length) return 'All, incl. deleted';
+    if (statuses.length === 1) return STATUS_META[statuses[0]].label;
+    const group = STATUS_GROUPS.find((candidate) => sameSet(candidate.statuses, statuses));
+    return group ? group.label : `${statuses.length} statuses`;
+}
+
+/**
+ * Checkboxes in two groups (active / not active) instead of a single-choice select. The boxes
+ * always show what is *visible*: with no param that is everything but deleted, so the default
+ * view reads as checked boxes, not as an empty filter. Getting back to that set — or unticking
+ * everything — drops the param again.
+ */
+function StatusFilter({
+    statuses,
+    onChange,
+}: {
+    statuses: GameServerStatus[];
+    onChange: (statuses: GameServerStatus[]) => void;
+}) {
+    const visible = statuses.length ? statuses : DEFAULT_STATUSES;
+
+    const apply = (next: GameServerStatus[]) =>
+        onChange(next.length === 0 || sameSet(next, DEFAULT_STATUSES) ? [] : next);
+
+    const toggle = (toggled: GameServerStatus[], checked: boolean) =>
+        apply(
+            checked
+                ? [...new Set([...visible, ...toggled])]
+                : visible.filter((status) => !toggled.includes(status)),
+        );
+
+    return (
+        <Popover>
+            <PopoverTrigger asChild>
+                <Button
+                    variant="outline"
+                    role="combobox"
+                    className="h-8 w-full justify-between px-3 text-xs font-normal"
+                >
+                    <span className="truncate">{statusSummary(statuses)}</span>
+                    <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
+                </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-52 space-y-3 p-3" align="start">
+                {STATUS_GROUPS.map((group) => {
+                    const picked = group.statuses.filter((status) => visible.includes(status));
+                    const groupState =
+                        picked.length === group.statuses.length
+                            ? true
+                            : picked.length > 0
+                              ? 'indeterminate'
+                              : false;
+
+                    return (
+                        <div key={group.label} className="space-y-1.5">
+                            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
+                                <Checkbox
+                                    checked={groupState}
+                                    className="data-[state=indeterminate]:bg-primary/40"
+                                    onCheckedChange={(checked) =>
+                                        toggle(group.statuses, checked === true)
+                                    }
+                                />
+                                {group.label}
+                            </label>
+                            <div className="space-y-1.5 pl-6">
+                                {group.statuses.map((status) => (
+                                    <label
+                                        key={status}
+                                        className="flex cursor-pointer items-center gap-2 text-xs"
+                                    >
+                                        <Checkbox
+                                            checked={visible.includes(status)}
+                                            onCheckedChange={(checked) =>
+                                                toggle([status], checked === true)
+                                            }
+                                        />
+                                        <span
+                                            className={cn(
+                                                'h-2 w-2 shrink-0 rounded-full',
+                                                STATUS_META[status].dot,
+                                            )}
+                                        />
+                                        {STATUS_META[status].label}
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
+                    );
+                })}
+            </PopoverContent>
+        </Popover>
     );
 }
 
@@ -227,32 +338,13 @@ export default function ServerFilters({
                 </Field>
 
                 <Field label="Status" className="w-36 shrink-0">
-                    <Select
-                        value={filters.status ?? 'all'}
-                        onValueChange={(value) =>
-                            setParams({ status: value === 'all' ? undefined : value })
-                        }
-                    >
-                        <SelectTrigger className="h-8 text-xs">
-                            <SelectValue placeholder="All, excl. deleted" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all" className="text-xs">
-                                All, excl. deleted
-                            </SelectItem>
-                            {Object.values(GameServerStatus).map((status) => (
-                                <SelectItem key={status} value={status} className="text-xs">
-                                    {STATUS_META[status].label}
-                                </SelectItem>
-                            ))}
-                            <SelectItem value="ANY" className="text-xs">
-                                All, incl. deleted
-                            </SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <StatusFilter
+                        statuses={filters.statuses}
+                        onChange={(statuses) => setParams({ status: statusParam(statuses) })}
+                    />
                 </Field>
 
-                <Field label="Suspension" className="w-40 shrink-0">
+                <Field label="Quarantine" className="w-44 shrink-0">
                     <div className="flex h-8 items-stretch gap-0.5 rounded-md border p-0.5">
                         {SUSPENSION_FILTER_KEYS.map((key) => {
                             const active =
