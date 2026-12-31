@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { activePaidOrderWhere, openPaidOrderWhere } from '@/lib/refund/activeOrders';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
 import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
+import { submitStripeRefund } from '@/lib/refund/submitRefund';
 import { withdrawalBlock, type WithdrawalBlock } from '@/lib/refund/withdrawalSupport';
 import { stripe } from '@/lib/stripe';
 import { expireOpenUpgradeCheckouts, lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
@@ -169,9 +170,12 @@ export async function requestUserWithdrawal(orderId: string): Promise<
             refundParams.charge = order.stripeChargeId;
         }
 
-        const stripeRefund = await stripe.refunds.create(refundParams, {
-            idempotencyKey: `refund-${order.id}-${refundRecord.id}`,
-        });
+        const stripeRefund = await submitStripeRefund(
+            stripe,
+            refundRecord,
+            refundParams,
+            `refund-${order.id}-${refundRecord.id}`,
+        );
 
         // Only persist the Stripe refund ID here if the webhook hasn't already
         // attached it. Status stays PENDING until the webhook confirms it —

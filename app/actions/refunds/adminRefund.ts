@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { stripe } from '@/lib/stripe';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
 import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
+import { checkRefundReservation, submitStripeRefund } from '@/lib/refund/submitRefund';
 import { adminRefundSchema, refundRequestSchema } from '@/lib/validation/order';
 import { isOrderEndingRefund } from '@/lib/refund/activeOrders';
 import { expireOpenUpgradeCheckouts, lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
@@ -43,7 +44,6 @@ export async function adminRefund(
     const order = await prisma.gameServerOrder.findUniqueOrThrow({
         where: { id: orderId },
         include: {
-            refunds: true,
             user: { select: { email: true, name: true, username: true, id: true } },
         },
     });
@@ -52,30 +52,22 @@ export async function adminRefund(
         return { success: false, message: 'No Stripe payment found for this order' };
     }
 
-    // Calculate already refunded amount
-    const alreadyRefundedCents = order.refunds
-        .filter((r) => r.status === 'SUCCEEDED' || r.status === 'PENDING')
-        .reduce((sum, r) => sum + r.amount, 0);
-
-    const priceCents = Math.round(order.price);
-    const remainingBalance = priceCents - alreadyRefundedCents;
-
-    if (amountCents > remainingBalance) {
-        return {
-            success: false,
-            message: `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(remainingBalance, 'de')})`,
-        };
-    }
-
     const typeLabel = type === 'WITHDRAWAL' ? 'Withdrawal (Widerruf)' : 'Refund (Erstattung)';
 
     try {
         // Create refund record in DB as PENDING
         // Shares the lock with server changes, so a free change either already exists here or
         // sees this pending refund and is refused.
-        const refundRecord = await prisma.$transaction(async (tx) => {
+        const reservation = await prisma.$transaction(async (tx) => {
             if (order.gameServerId) await lockServerChanges(tx, order.gameServerId);
-            return tx.refund.create({
+            // Not every order has a server, so lock the order too: concurrent refunds of it must
+            // see each other before the balance is checked.
+            await tx.$queryRaw`SELECT "id" FROM "GameServerOrder" WHERE "id" = ${order.id} FOR UPDATE`;
+            const refunds = await tx.refund.findMany({ where: { orderId: order.id } });
+            const check = checkRefundReservation(order.price, amountCents, refunds);
+            if (!check.ok) return check;
+
+            const record = await tx.refund.create({
                 data: {
                     orderId: order.id,
                     amount: amountCents,
@@ -92,7 +84,18 @@ export async function adminRefund(
                     initiatedBy: session.user.id,
                 },
             });
+            return { ok: true as const, record };
         });
+        if (!reservation.ok) {
+            return {
+                success: false,
+                message:
+                    reservation.reason === 'IN_FLIGHT'
+                        ? 'Another refund of this order is being submitted. Please try again in a few minutes.'
+                        : `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(reservation.remainingCents, 'de')})`,
+            };
+        }
+        const refundRecord = reservation.record;
 
         // An upgrade checkout that is still open was priced on the state this refund undoes.
         if (isOrderEndingRefund({ status: 'PENDING', type, serverAction }) && order.gameServerId) {
@@ -119,9 +122,12 @@ export async function adminRefund(
             refundParams.charge = order.stripeChargeId;
         }
 
-        const stripeRefund = await stripe.refunds.create(refundParams, {
-            idempotencyKey: `admin-refund-${order.id}-${refundRecord.id}`,
-        });
+        const stripeRefund = await submitStripeRefund(
+            stripe,
+            refundRecord,
+            refundParams,
+            `admin-refund-${order.id}-${refundRecord.id}`,
+        );
 
         // Only persist the Stripe refund ID here if the webhook hasn't already
         // attached it. Status stays PENDING until the webhook confirms it —
