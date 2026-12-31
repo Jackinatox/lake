@@ -6,6 +6,7 @@ import prisma from '@/lib/prisma';
 import { stripe } from '@/lib/stripe';
 import { calculateWithdrawalEligibility } from '@/lib/refund/refundLogic';
 import { attachStripeRefundId, syncOrderRefundStatus } from '@/lib/refund/refundReconciliation';
+import { checkRefundReservation, submitStripeRefund } from '@/lib/refund/submitRefund';
 import { adminRefundSchema, refundRequestSchema } from '@/lib/validation/order';
 import { isOrderEndingRefund } from '@/lib/refund/activeOrders';
 import { expireOpenUpgradeCheckouts, lockServerChanges } from '@/lib/upgrade/serverChangeGuards';
@@ -17,6 +18,8 @@ import { formatEuro } from '@/lib/GlobalFunctions/formatEuro';
 export type AdminRefundParams = {
     orderId: string;
     amountCents: number;
+    /** Refunded + pending cents the admin saw when confirming, to refuse outdated confirmations */
+    seenReservedCents: number;
     type: RefundType; // WITHDRAWAL (Widerruf) or REFUND (Erstattung)
     serverAction: RefundServerAction; // What to do with the server
     reason?: string;
@@ -37,13 +40,12 @@ export async function adminRefund(
     if (!session) throw new Error('Not authenticated');
     if (session.user.role !== 'admin') throw new Error('Unauthorized');
 
-    const { orderId, amountCents, type, serverAction, reason, internalNote } =
+    const { orderId, amountCents, seenReservedCents, type, serverAction, reason, internalNote } =
         adminRefundSchema.parse(params);
 
     const order = await prisma.gameServerOrder.findUniqueOrThrow({
         where: { id: orderId },
         include: {
-            refunds: true,
             user: { select: { email: true, name: true, username: true, id: true } },
         },
     });
@@ -52,30 +54,27 @@ export async function adminRefund(
         return { success: false, message: 'No Stripe payment found for this order' };
     }
 
-    // Calculate already refunded amount
-    const alreadyRefundedCents = order.refunds
-        .filter((r) => r.status === 'SUCCEEDED' || r.status === 'PENDING')
-        .reduce((sum, r) => sum + r.amount, 0);
-
-    const priceCents = Math.round(order.price);
-    const remainingBalance = priceCents - alreadyRefundedCents;
-
-    if (amountCents > remainingBalance) {
-        return {
-            success: false,
-            message: `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(remainingBalance, 'de')})`,
-        };
-    }
-
     const typeLabel = type === 'WITHDRAWAL' ? 'Withdrawal (Widerruf)' : 'Refund (Erstattung)';
 
     try {
         // Create refund record in DB as PENDING
         // Shares the lock with server changes, so a free change either already exists here or
         // sees this pending refund and is refused.
-        const refundRecord = await prisma.$transaction(async (tx) => {
+        const reservation = await prisma.$transaction(async (tx) => {
             if (order.gameServerId) await lockServerChanges(tx, order.gameServerId);
-            return tx.refund.create({
+            // Not every order has a server, so lock the order too: concurrent refunds of it must
+            // see each other before the balance is checked.
+            await tx.$queryRaw`SELECT "id" FROM "GameServerOrder" WHERE "id" = ${order.id} FOR UPDATE`;
+            const refunds = await tx.refund.findMany({ where: { orderId: order.id } });
+            const check = checkRefundReservation(
+                order.price,
+                { amountCents, type, serverAction },
+                seenReservedCents,
+                refunds,
+            );
+            if (!check.ok) return check;
+
+            const record = await tx.refund.create({
                 data: {
                     orderId: order.id,
                     amount: amountCents,
@@ -92,7 +91,30 @@ export async function adminRefund(
                     initiatedBy: session.user.id,
                 },
             });
+            return { ok: true as const, record };
         });
+        if (!reservation.ok) {
+            switch (reservation.reason) {
+                case 'REFUNDS_CHANGED':
+                    return {
+                        success: false,
+                        message:
+                            'The refunds of this order have changed. Reload the page and check them before trying again.',
+                    };
+                case 'SERVER_ACTION_PENDING':
+                    return {
+                        success: false,
+                        message:
+                            'A refund that ends or reverts this order is still pending. Wait until it is confirmed, or choose a refund without a server action.',
+                    };
+                case 'EXCEEDS_BALANCE':
+                    return {
+                        success: false,
+                        message: `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(reservation.remainingCents, 'de')})`,
+                    };
+            }
+        }
+        const refundRecord = reservation.record;
 
         // An upgrade checkout that is still open was priced on the state this refund undoes.
         if (isOrderEndingRefund({ status: 'PENDING', type, serverAction }) && order.gameServerId) {
@@ -119,9 +141,12 @@ export async function adminRefund(
             refundParams.charge = order.stripeChargeId;
         }
 
-        const stripeRefund = await stripe.refunds.create(refundParams, {
-            idempotencyKey: `admin-refund-${order.id}-${refundRecord.id}`,
-        });
+        const stripeRefund = await submitStripeRefund(
+            stripe,
+            refundRecord,
+            refundParams,
+            `admin-refund-${order.id}-${refundRecord.id}`,
+        );
 
         // Only persist the Stripe refund ID here if the webhook hasn't already
         // attached it. Status stays PENDING until the webhook confirms it —

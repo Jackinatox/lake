@@ -256,6 +256,7 @@ export const refundRequestSchema = z.object({
 export const adminRefundSchema = z.object({
     orderId: orderIdSchema,
     amountCents: integerRangeSchema('Amount', 1, 10_000_000),
+    seenReservedCents: integerRangeSchema('Reserved amount', 0, 10_000_000),
     type: z.nativeEnum(RefundType),
     serverAction: z.nativeEnum(RefundServerAction),
     reason: z.string().trim().max(1_000, 'Reason is too long').optional(),
