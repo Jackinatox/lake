@@ -2,12 +2,18 @@ import type Stripe from 'stripe';
 import type { Refund } from '@/app/client/generated/client';
 import { logger } from '@/lib/logger';
 import prisma from '@/lib/prisma';
-import { PAID_ORDER_STATUSES } from './activeOrders';
+import { STALE_CHANGE_MS } from '@/lib/upgrade/staleChange';
+import {
+    isOrderEndingRefund,
+    type OrderEndingRefundFields,
+    PAID_ORDER_STATUSES,
+} from './activeOrders';
 import { syncOrderRefundStatus } from './refundReconciliation';
 
 export type RefundReservationCheck =
     | { ok: true }
     | { ok: false; reason: 'REFUNDS_CHANGED' }
+    | { ok: false; reason: 'SERVER_ACTION_PENDING' }
     | { ok: false; reason: 'EXCEEDS_BALANCE'; remainingCents: number };
 
 /** Cents of an order that are refunded or reserved by a refund in flight. */
@@ -18,24 +24,41 @@ export function reservedRefundCents(refunds: readonly Pick<Refund, 'amount' | 's
 }
 
 /**
- * Whether an admin refund of `amountCents` may be reserved next to the order's other refunds.
+ * Whether the requested admin refund may be reserved next to the order's other refunds.
  * Pass rows read while holding the order lock, otherwise two requests can both pass.
  *
  * `seenReservedCents` is `reservedRefundCents` of the refunds the admin saw when confirming. If
  * it differs, another refund came in between (double submit, second admin, stale tab). A
  * deliberate second refund is possible after reloading.
+ *
+ * Two refunds that both end or revert the order can't be in flight together: the webhook runs each
+ * server action on its own, so the result would depend on their order. A leftover without a Stripe
+ * id stops counting after `STALE_CHANGE_MS`, like in `findServerChangeBlock`.
  */
 export function checkRefundReservation(
     priceCents: number,
-    amountCents: number,
+    requested: Pick<Refund, 'type' | 'serverAction'> & { amountCents: number },
     seenReservedCents: number,
-    refunds: readonly Pick<Refund, 'amount' | 'status'>[],
+    refunds: readonly (OrderEndingRefundFields &
+        Pick<Refund, 'amount' | 'stripeRefundId' | 'createdAt'>)[],
+    now: Date = new Date(),
 ): RefundReservationCheck {
     const reservedCents = reservedRefundCents(refunds);
     if (reservedCents !== seenReservedCents) return { ok: false, reason: 'REFUNDS_CHANGED' };
 
+    if (isOrderEndingRefund({ ...requested, status: 'PENDING' })) {
+        const endingInFlight = refunds.some(
+            (r) =>
+                r.status === 'PENDING' &&
+                isOrderEndingRefund(r) &&
+                (r.stripeRefundId !== null ||
+                    now.getTime() - r.createdAt.getTime() < STALE_CHANGE_MS),
+        );
+        if (endingInFlight) return { ok: false, reason: 'SERVER_ACTION_PENDING' };
+    }
+
     const remainingCents = Math.round(priceCents) - reservedCents;
-    return amountCents > remainingCents
+    return requested.amountCents > remainingCents
         ? { ok: false, reason: 'EXCEEDS_BALANCE', remainingCents }
         : { ok: true };
 }

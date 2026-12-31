@@ -68,7 +68,7 @@ export async function adminRefund(
             const refunds = await tx.refund.findMany({ where: { orderId: order.id } });
             const check = checkRefundReservation(
                 order.price,
-                amountCents,
+                { amountCents, type, serverAction },
                 seenReservedCents,
                 refunds,
             );
@@ -94,13 +94,25 @@ export async function adminRefund(
             return { ok: true as const, record };
         });
         if (!reservation.ok) {
-            return {
-                success: false,
-                message:
-                    reservation.reason === 'REFUNDS_CHANGED'
-                        ? 'The refunds of this order have changed. Reload the page and check them before trying again.'
-                        : `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(reservation.remainingCents, 'de')})`,
-            };
+            switch (reservation.reason) {
+                case 'REFUNDS_CHANGED':
+                    return {
+                        success: false,
+                        message:
+                            'The refunds of this order have changed. Reload the page and check them before trying again.',
+                    };
+                case 'SERVER_ACTION_PENDING':
+                    return {
+                        success: false,
+                        message:
+                            'A refund that ends or reverts this order is still pending. Wait until it is confirmed, or choose a refund without a server action.',
+                    };
+                case 'EXCEEDS_BALANCE':
+                    return {
+                        success: false,
+                        message: `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(reservation.remainingCents, 'de')})`,
+                    };
+            }
         }
         const refundRecord = reservation.record;
 
