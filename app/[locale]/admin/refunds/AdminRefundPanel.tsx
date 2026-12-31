@@ -140,6 +140,7 @@ export function AdminRefundPanel({ orders }: AdminRefundPanelProps) {
                 const result = await adminRefund({
                     orderId: selectedOrder.id,
                     amountCents,
+                    seenReservedCents: getAlreadyRefunded(selectedOrder),
                     type: refundType,
                     serverAction,
                     reason: reason || undefined,

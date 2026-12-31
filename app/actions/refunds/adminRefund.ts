@@ -18,6 +18,8 @@ import { formatEuro } from '@/lib/GlobalFunctions/formatEuro';
 export type AdminRefundParams = {
     orderId: string;
     amountCents: number;
+    /** Refunded + pending cents the admin saw when confirming, to refuse outdated confirmations */
+    seenReservedCents: number;
     type: RefundType; // WITHDRAWAL (Widerruf) or REFUND (Erstattung)
     serverAction: RefundServerAction; // What to do with the server
     reason?: string;
@@ -38,7 +40,7 @@ export async function adminRefund(
     if (!session) throw new Error('Not authenticated');
     if (session.user.role !== 'admin') throw new Error('Unauthorized');
 
-    const { orderId, amountCents, type, serverAction, reason, internalNote } =
+    const { orderId, amountCents, seenReservedCents, type, serverAction, reason, internalNote } =
         adminRefundSchema.parse(params);
 
     const order = await prisma.gameServerOrder.findUniqueOrThrow({
@@ -64,7 +66,12 @@ export async function adminRefund(
             // see each other before the balance is checked.
             await tx.$queryRaw`SELECT "id" FROM "GameServerOrder" WHERE "id" = ${order.id} FOR UPDATE`;
             const refunds = await tx.refund.findMany({ where: { orderId: order.id } });
-            const check = checkRefundReservation(order.price, amountCents, refunds);
+            const check = checkRefundReservation(
+                order.price,
+                amountCents,
+                seenReservedCents,
+                refunds,
+            );
             if (!check.ok) return check;
 
             const record = await tx.refund.create({
@@ -90,8 +97,8 @@ export async function adminRefund(
             return {
                 success: false,
                 message:
-                    reservation.reason === 'IN_FLIGHT'
-                        ? 'Another refund of this order is being submitted. Please try again in a few minutes.'
+                    reservation.reason === 'REFUNDS_CHANGED'
+                        ? 'The refunds of this order have changed. Reload the page and check them before trying again.'
                         : `Amount (${formatEuro(amountCents, 'de')}) exceeds remaining balance (${formatEuro(reservation.remainingCents, 'de')})`,
             };
         }

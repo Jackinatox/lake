@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import Stripe from 'stripe';
-import { STALE_CHANGE_MS } from '@/lib/upgrade/staleChange';
 import { checkRefundReservation, isStripeRejection, submitStripeRefund } from './submitRefund';
-
-const now = new Date('2026-12-31T12:00:00Z');
-const row = (overrides: Partial<Parameters<typeof checkRefundReservation>[2][number]> = {}) => ({
-    amount: 500,
-    status: 'PENDING' as const,
-    stripeRefundId: null,
-    createdAt: now,
-    ...overrides,
-});
 
 const { errors } = Stripe;
 const raw = (statusCode: number) => ({ message: 'x', type: 'api_error' as const, statusCode });
@@ -18,22 +8,18 @@ const rejected = new errors.StripeInvalidRequestError({ ...raw(400) } as never);
 const timeout = new errors.StripeConnectionError({ message: 'timeout' } as never);
 
 describe('checkRefundReservation', () => {
-    it('refuses a second refund while the first is being submitted', () => {
-        expect(checkRefundReservation(2000, 500, [row()], now)).toEqual({
+    const pending = { amount: 500, status: 'PENDING' as const };
+
+    it('refuses a duplicate confirmed before the first refund was created', () => {
+        expect(checkRefundReservation(2000, 500, 0, [pending])).toEqual({
             ok: false,
-            reason: 'IN_FLIGHT',
+            reason: 'REFUNDS_CHANGED',
         });
     });
 
-    it('allows a deliberate second refund once the first reached Stripe', () => {
-        const refunds = [row({ stripeRefundId: 're_1' })];
-        expect(checkRefundReservation(2000, 1500, refunds, now)).toEqual({ ok: true });
-    });
-
-    it('stops blocking after the stale limit, but still counts the amount', () => {
-        const refunds = [row({ createdAt: new Date(now.getTime() - STALE_CHANGE_MS) })];
-        expect(checkRefundReservation(2000, 1500, refunds, now)).toEqual({ ok: true });
-        expect(checkRefundReservation(2000, 1501, refunds, now)).toEqual({
+    it('allows a deliberate second refund up to the remaining balance', () => {
+        expect(checkRefundReservation(2000, 1500, 500, [pending])).toEqual({ ok: true });
+        expect(checkRefundReservation(2000, 1501, 500, [pending])).toEqual({
             ok: false,
             reason: 'EXCEEDS_BALANCE',
             remainingCents: 1500,
@@ -41,8 +27,11 @@ describe('checkRefundReservation', () => {
     });
 
     it('ignores failed and canceled refunds', () => {
-        const refunds = [row({ status: 'FAILED' }), row({ status: 'CANCELED' })];
-        expect(checkRefundReservation(2000, 2000, refunds, now)).toEqual({ ok: true });
+        const refunds = [
+            { amount: 500, status: 'FAILED' as const },
+            { amount: 500, status: 'CANCELED' as const },
+        ];
+        expect(checkRefundReservation(2000, 2000, 0, refunds)).toEqual({ ok: true });
     });
 });
 
